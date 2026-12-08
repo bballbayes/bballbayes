@@ -1,0 +1,57 @@
+# BBallBayes Product Requirements Document
+
+**Predict. Update. Validate.**
+
+**Status** — Draft for review. BBallBayes is under development.
+
+## Product Goal and MVP Scope
+
+BBallBayes will provide explainable, statistically rigorous basketball analytics and probabilistic forecasting. The MVP covers pregame forecasts for NCAA Division I men's basketball. It includes a public website, a web application, and native iOS and Android applications. All four clients will use one shared prediction engine.
+
+Each requirement below has an acceptance check. References to open decisions (`D-xx`) identify values or policies that must be agreed and recorded before the affected acceptance check can pass.
+
+## Functional Requirements
+
+| ID | Requirement | Acceptance criteria |
+| --- | --- | --- |
+| FR-01 | Automatically backfill historical statistics and refresh current statistics from approved sources. Track each record version's source and three distinct timestamps. The event timestamp records when the underlying event occurred. The source availability timestamp records when that version became available from the source. The ingestion timestamp records when BBallBayes first stored that version. Flag unknown source availability explicitly. | Run a historical backfill and a scheduled refresh against approved fixtures with distinct event, source availability, and ingestion times. Verify all three values are stored separately, retries create no duplicate versions or changes to original timestamps, and corrections retain their own source availability and ingestion timestamps. Verify missing or invalid records, unknown availability, and source failures are surfaced. Check coverage and cadence against D-01 and D-02. |
+| FR-02 | Calculate opponent-adjusted team ratings independently from approved source statistics. | Recompute fixture ratings from source statistics and versioned inputs without importing third-party ratings. With a team's own fixture results fixed, changing opponent strength changes its adjusted rating in the direction specified by the documented model. |
+| FR-03 | Publish a pregame score for each team, a signed margin, and a game total for eligible matchups. | For each eligible test matchup with sufficient data, publish all four point estimates by the approved pregame deadline. Under the documented sign and rounding rules, margin equals the difference between team scores and total equals their sum. A fixture that cannot be forecast returns an explicit status. Eligibility and timing rules come from D-02. |
+| FR-04 | Publish probabilistic forecasts and predictive uncertainty alongside point estimates. Explain what the probabilities and intervals represent. | For every published forecast in the test set, return outcome probabilities and the approved predictive intervals under D-03. Verify probabilities are in `[0, 1]`, exhaustive outcomes sum to 1 within the agreed tolerance, and interval bounds are ordered. Report held-out calibration and empirical interval coverage under D-04. |
+| FR-05 | Run reproducible historical backtests with chronological training, tuning, and out-of-sample evaluation. | Run the backtest twice with the same versioned data, code, configuration, and seed where applicable. Forecasts and metrics agree within the documented tolerance. Verify that evaluation follows training and tuning. Report evaluation dates, sample size, baselines, and model results, and verify the results meet the release thresholds in D-04. |
+| FR-06 | Provide a public website, web application, and native iOS and Android applications that display pregame forecasts. | On each of the four surfaces, open the same eligible matchup and verify the forecast version, scores, margin, total, and uncertainty match the shared API response. Verify an unavailable forecast is clearly labeled on all four surfaces. D-05 defines supported environments and access requirements. |
+| FR-07 | Provide a defined interface for checking access rights. | An architecture review and contract test demonstrate that the same sample feature can be allowed or denied through the access interface without modifying the prediction engine or duplicating access rules across clients. |
+
+## Nonfunctional Requirements
+
+| ID | Requirement | Acceptance criteria |
+| --- | --- | --- |
+| NFR-01 | Prevent look-ahead bias, target leakage, fabricated statistics, and retroactive changes to published predictions. For each historical prediction, use only input versions whose source availability at or before the prediction cutoff can be verified. Use source availability to select the eligible version, even for records ingested later during a backfill. An event timestamp alone establishes only when the event occurred. | For a fixed cutoff, verify that a pre-cutoff event first made available after the cutoff is excluded, and that a version made available by the cutoff and ingested later is eligible. Given a post-cutoff correction, verify that the backtest selects the eligible earlier version and that any previously published forecast remains retrievable and unchanged. Verify that inputs with unverified availability or target leakage are excluded and that missing statistics are handled as documented without being recorded as observations. |
+| NFR-02 | Model possessions separately from scoring efficiency. Use reproducible statistical models and exclude LLM-generated predictions from the production engine. | Review the production forecast path and model documentation. Trace a fixture forecast through distinct possession and scoring-efficiency components with versioned inputs, documented assumptions, and an explanation of how the components produce the score forecast. Verify the production path has no LLM prediction dependency. |
+| NFR-03 | Use a modular, API-first architecture with one shared prediction engine. Prefer free and open-source dependencies and document architectural and mathematical decisions. | Contract tests verify all four clients use the same versioned prediction API. Architecture review confirms that model logic lives in the shared engine. The dependency inventory records licenses and the rationale for any proprietary dependency. Decision records cover the API boundary and model design. |
+| NFR-04 | Sandbox ingestion and execution, apply least privilege, and manage credentials securely. Treat external data and instructions as untrusted. | Verify that a malformed feed is rejected or quarantined and that embedded instructions cannot initiate actions. Exercise one unauthorized operation per service role and verify denial. Repository and configuration review finds zero committed credentials or personal information. |
+| NFR-05 | Verify data licensing and redistribution rights before importing or publishing third-party data. | Review the data inventory and publication paths. Every consumed source has documented permission for its intended use, every redistributed dataset has documented redistribution rights, and no unauthorized datasets are committed. |
+| NFR-06 | Meet agreed operational and client usability targets. | Run release checks against the load, availability, supported environments, and accessibility targets recorded under D-05 and D-06. Retain measured results and pass every agreed threshold before marking this requirement complete. |
+
+## Scope Exclusions
+
+| ID | Exclusion |
+| --- | --- |
+| EX-01 | Live-game Bayesian updating and in-game forecasts are post-MVP. |
+| EX-02 | Forecasts for leagues or competitions outside the approved NCAA Division I men's basketball coverage are outside MVP scope. |
+| EX-03 | Paid access, checkout, and billing are outside MVP scope. The MVP includes the architectural support in FR-07. |
+
+## Open Decisions
+
+| ID | Decision needed | Affected requirements |
+| --- | --- | --- |
+| D-01 | Approve data providers, historical seasons, required statistics, and permitted use and redistribution terms. | FR-01, FR-02, FR-05, NFR-05 |
+| D-02 | Define matchup eligibility, including games against non-Division I opponents, refresh cadence, the forecast input cutoff, the publication deadline, and handling for missing data, postponements, and cancellations. | FR-01, FR-03, NFR-01 |
+| D-03 | Choose the forecast model and public probability outputs, interval levels, and numerical tolerances. | FR-02, FR-04, NFR-02 |
+| D-04 | Set backtest periods, baselines, metrics, reproducibility tolerance, and release thresholds for forecast error and calibration before evaluating the held-out period. | FR-04, FR-05 |
+| D-05 | Define each surface's role, domain mapping, sign-in policy, supported browsers and OS versions, and accessibility target. | FR-06, FR-07, NFR-06 |
+| D-06 | Set the load profile, response-time and availability targets, and hosting and distribution plans. | FR-06, NFR-06 |
+
+## MVP Release Gate
+
+Pass each functional and nonfunctional acceptance check and record the evidence by requirement ID. Resolve the decisions that affect release and document known limitations. Obtain explicit authorization before deployment or paid-service provisioning.
