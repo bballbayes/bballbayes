@@ -9,6 +9,80 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 - **Initial focus** — Pregame predictions for NCAA Division I men's basketball.
 - **Future direction** — Live-game Bayesian forecasting.
 
+## CBBD coverage diagnostic
+
+[`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) defaults to men's basketball seasons 2017–2026, covering 2016–17 through 2025–26. It uses Python 3.10 or later and the standard library. Use an explicit ending year of 2025 for development work to preserve the 2025–26 holdout.
+
+From the repository root, set up the environment and run the synthetic tests.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m unittest discover -s tests -v
+```
+
+Run the diagnostic from the repository root in a local Bash terminal. This command fills the private cache as needed and reports CBBD internal completeness. The prompt hides the API key and passes it to Python through the environment.
+
+```bash
+(
+    read -rs -p 'CBBD API key ' CBBD_API_KEY &&
+    printf '\n' &&
+    CBBD_API_KEY="$CBBD_API_KEY" python3 scripts/check_cbbd_coverage.py \
+        --start-season 2017 --end-season 2025 \
+        --cache-dir "$HOME/.local/share/bballbayes/cbbd"
+)
+```
+
+Rerun from the cache with zero API calls and no API key. The offline command fails if a required response is missing or a payload fails hash verification.
+
+```bash
+python3 scripts/check_cbbd_coverage.py --offline \
+    --start-season 2017 --end-season 2025 \
+    --cache-dir "$HOME/.local/share/bballbayes/cbbd"
+```
+
+Both season flags are inclusive ending years. Each season uses `/teams`, `/games`, and `/games/teams`. The game endpoints use two-month UTC windows from July 1 of the previous year up to July 1 of the ending year. Responses at the 3,000-row cap trigger narrower, disjoint queries. A fresh default range starts with 130 requests before any splits. All network attempts share a hard limit of 250, including failures and splits. Successful captures remain available after an incomplete run, so the next cache-first run can resume from them. Use `--refresh` to fetch current versions for the selected seasons while retaining earlier captures. [Data availability](https://api.collegebasketballdata.com/data-availability) · [Games reference](https://api.collegebasketballdata.com/api/games) · [Usage and quota reference](https://api.collegebasketballdata.com/usage-and-access)
+
+### Private cache
+
+The cache directory must be outside Git worktrees. The default is `~/.local/share/bballbayes/cbbd`. On the supported local POSIX environment, the script creates the directory with mode `0700` and `responses.sqlite3` with mode `0600`. Keep the database private under CBBD's API terms. [CBBD Terms of Use, §§ 2 and 4–5](https://collegebasketballdata.com/terms)
+
+- `captures` records the API origin, HTTP method, endpoint, normalized query parameters, UTC response receipt time, payload SHA-256, and row count. Each accepted response is a separate capture, including capped responses. The cache stores the response body in `payloads` and reuses its stored bytes when multiple captures have an identical hash.
+- `record_observations` indexes the original zero-based array position, endpoint record ID tuple where available, and SHA-256 of each row serialized as compact, sorted-key ASCII JSON. Compare record versions by season, endpoint, and ID tuple, then locate the exact row through its capture and array position. Unresolved record keys still retain an observation and content hash.
+- For subsequent model work, use the report's per-season `input_capture_ids` to select the exact input captures, excluding capped parent windows. Join `captures.payload_sha256` to `payloads.sha256` and decode `payloads.body` with Python's `json.loads`. Cache-first and offline runs select the latest capture per exact request. The stored UTC time establishes when this copy was received and leaves the original publication time unknown.
+
+### Optional independent reference
+
+Generate this file from private exports and reviewed ID mappings with [`scripts/build_cbb_reference.py`](scripts/build_cbb_reference.py). The [independent-source review and builder instructions](docs/DATA_SOURCES.md#independent-ncaa-mens-basketball-reference) cover the required CSVs and the offline command.
+
+Use a reviewed men's basketball membership crosswalk for each season, with CBBD team IDs. Record the membership source and apply its season-specific treatment of independents and reclassifying programs. Confirm each Division I and non-Division I team explicitly. CBBD's `/teams?season=…` supplies season-specific conference affiliations and serves as an internal baseline. Opponents with unresolved IDs or missing membership evidence stay in `unknown_membership`. Omitting `--reference` runs the internal diagnostic with unknown matchup membership. [NCAA historical membership](https://www.ncaa.org/news/media-center-new-ncaa-historical-resource-details-membership-history-of-schools-conferences/) · [NCAA sport sponsorship](https://www.ncaa.org/what-we-do/research/sport-sponsorship-and-participation-data/) · [CBBD teams implementation](https://github.com/CFBD/cbb-api/blob/main/src/app/teams/service.ts)
+
+The example uses synthetic IDs. Repeat the season object for each year in the requested range. Include `final_schedule` for seasons with a reviewed independent list of completed games. Record the source, version, and scope in its `source` string. Give each reference game a unique ID and the CBBD game ID from a reviewed crosswalk. Use `null` when a CBBD ID cannot be established, and retain that game in the denominator. Keep reference datasets and crosswalks local.
+
+```json
+{
+  "2025": {
+    "membership_source": "Reviewed men's basketball membership, 2024–25",
+    "division_i_team_ids": [10, 20],
+    "non_division_i_team_ids": [30],
+    "final_schedule": {
+      "source": "Independent completed-game schedule, 2024–25, reviewed crosswalk",
+      "games": [
+        {"reference_game_id": "example-1", "cbbd_game_id": 101},
+        {"reference_game_id": "example-2", "cbbd_game_id": null}
+      ]
+    }
+  }
+}
+```
+
+### Report
+
+- `internal_completeness` uses CBBD's own schedule and team list. The report counts all schedule statuses and measures scores and box completeness on final games. It shows Division I vs. Division I, Division I vs. non-Division I, non-Division I vs. non-Division I, and games with unknown membership. Overall rates pool season-level numerators and denominators, so games and teams from different seasons contribute separately.
+- `independent_coverage` measures confirmed CBBD coverage of the supplied reference games. Unmapped reference games remain in the denominator and are counted separately from mapped games absent from the CBBD schedule. The aggregate identifies which seasons contributed. External coverage depends on the supplied schedule's scope and the quality of the crosswalk.
+- Unmatched box diagnostics count invalid keys, games absent from the schedule, games without a final status, unresolved scheduled participants, and team IDs outside fully resolved final matchups. The sample keys support local follow-up. CBBD's published box endpoint joins both teams' stats records, so a missing underlying stats row for either team can cause both boxes to be absent. [CBBD games implementation](https://github.com/CFBD/cbb-api/blob/main/src/app/games/service.ts)
+- Possession diagnostics count absent team boxes, missing or nonnumeric own possessions, and nonpositive own possessions. They also count gaps with a positive reciprocal opponent value tied to the same team ID and field gaps with all four inputs for a box-score estimate (field-goal attempts, free-throw attempts, offensive rebounds, and turnovers). The report uses stored values for coverage. Numeric zero counts as present in general field checks, while the possession-specific availability metric requires a positive number. A field gap in any duplicate row counts against that key.
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.
