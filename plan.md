@@ -55,6 +55,8 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S04.03 — Document point-model candidates
 
+**Status.** Implementation, reports, independent audit and private archive are verified. The additive candidate recommendation is ready for the owner's S04 exit decision. [Results and recommendation](docs/S04_POINT_MODEL_RESULTS.md#candidate-recommendation)
+
 **Dependencies.** S04.02 and the approved validation protocol.
 
 **Requirements.** Capture formulas, assumptions, hyperparameters, sensitivity analysis, training manifests and limitations; recommend candidates based on approved validation rules, not on a single attractive metric. Keep model training artifacts private.

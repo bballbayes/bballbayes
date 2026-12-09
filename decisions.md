@@ -49,6 +49,8 @@ Final production approval remains pending. [PRD decisions](docs/PRD.md#open-deci
 
 The owner selected the paired link-scale comparison over the single-family and symmetric point-shift alternatives described in the design. [Approved Section 9](docs/MODEL_SPEC.md#9-owner-approval) · [Frozen evaluation protocol](docs/VALIDATION_SPEC.md)
 
+**D-03 S04 candidate recommendation, 2026-12-09 · Owner adoption pending.** Recommend the locked additive recipe with expanding weights, 0.8 offseason retention and ridge 4. The full inner grid selected it before the outer comparisons. On the primary retrospective provider-proxy cohort it beat rolling by 3.93% in pooled paired score MAE, improved in both seasons, covered every target and had a positive 14-day 95% interval of [2.79%, 5.40%]. The preselected multiplicative challenger had lower outer score MAE and smaller total underprediction. Selecting it from those results would use the outer comparison for tuning, so retain its chronological forecasts for a separately approved experiment. Retain the rolling baseline and the independent qualification and protected evaluation gates. [Aggregate evidence and limitations](docs/S04_POINT_MODEL_RESULTS.md)
+
 ## D-07 — Shared forecasting and publication architecture
 
 - **Approval.** The approved technical path uses one shared statistical engine for pregame forecasts and future in-game updates. Preserve one versioned, validated report per eligible completed game and reuse its factual outputs across publication surfaces.

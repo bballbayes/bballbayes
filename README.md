@@ -189,7 +189,7 @@ python3 tools/check.py
 
 The solver reuses sparse matchup rows and checks the full additive prediction domain by searching for its most violated constraints. Warm fits use the last cutoff's coefficients and retry from a feasible prior if needed. The benchmark measures full chronological replay for both links and independently starts selected cutoffs cold. [Approved objective and selection grid](docs/MODEL_SPEC.md)
 
-The tune phase saves each recipe and fold's chronological forecasts and hashes the recipe lock. Outer evaluation checks that lock before reading the outer seasons' cached records. The outer timing directories contain separate outcome cohorts, training and cutoff manifests, candidate forecasts, and per-fixture scores, signed margins and totals in the evaluator inputs. Keep these artifacts in private local storage for reproducibility and future ensemble work.
+The tune phase saves each recipe and fold's chronological forecasts and hashes the recipe lock. Outer evaluation checks that lock before reading the outer seasons' cached records. The outer timing directories contain separate outcome cohorts, training and cutoff manifests, candidate forecasts, and per-fixture scores, signed margins and totals in the evaluator inputs. Keep these artifacts in private local storage for reproducibility and future ensemble work. [Aggregate results](docs/S04_POINT_MODEL_RESULTS.md)
 
 ## Copyright and Source Code
 
