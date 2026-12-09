@@ -221,6 +221,58 @@ python3 tools/check.py
 
 Add `--fixed-anchor` for a matched fixed-anchor conditional run or `--prior-multiplier 2` for the wider conditional prior sensitivity. The CPU comparison uses `--games 2500 --warmup 250 --samples 500` with `--jobs 1` and `--jobs 4` and different output filenames. On the measured NVIDIA device, the optional parity benchmark uses `nvcc -O3 -std=c++17 -arch=sm_75 tools/benchmark_s05_count.cu -o "$s05_dir/gpu-count"` and then `"$s05_dir/gpu-count"` with host device access. Keep all generated artifacts outside Git. [Measured preflight and blocker](docs/S05_PREFLIGHT_RESULTS.md)
 
+## S05 bounded compute study
+
+Use local Python, a C++17 compiler and the preinstalled Julia standard libraries. The study inputs are synthetic and the pinned ending-year 2023 archive. The cost tool uses the previously archived aggregate counts. The 48-fixture codec probe uses synthetic data through the frozen evaluator. These commands create private working files outside Git.
+
+```bash
+s05_study=$(mktemp -d)
+s04_archive="${BBALLBAYES_S04_ARCHIVE:?Set the path to the pinned private S04 archive}"
+s05_preflight="${BBALLBAYES_S05_PREFLIGHT:?Set the path to the private S05 preflight archive}"
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
+    scripts/s05_conditional.cpp -o "$s05_study/reference.so"
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
+    tools/s05_study_kernels.cpp -o "$s05_study/kernels.so"
+for panel in synthetic early late wider; do
+    python3 -m scripts.s05_study reference --panel "$panel" --archive "$s04_archive" \
+        --solver "$s05_study/reference.so" --directory "$s05_study/$panel"
+    python3 -m scripts.s05_study approximate --panel "$panel" \
+        --solver "$s05_study/kernels.so" --directory "$s05_study/$panel"
+done
+for panel in early wider; do
+    # Preserve immutable initial outputs before increasing reference precision.
+    mv "$s05_study/$panel/hmc.tsv" "$s05_study/$panel/hmc-2400.tsv"
+    mv "$s05_study/$panel/hmc.json" "$s05_study/$panel/hmc-2400.json"
+    python3 -m scripts.s05_study reference --panel "$panel" --archive "$s04_archive" \
+        --solver "$s05_study/reference.so" --directory "$s05_study/$panel" --samples 9600
+done
+for panel in synthetic early; do
+    python3 -m scripts.s05_study numerical --panel "$panel" \
+        --solver "$s05_study/kernels.so" --directory "$s05_study/$panel"
+done
+for panel in early late; do
+    python3 -m scripts.s05_study profile --panel "$panel" \
+        --solver "$s05_study/kernels.so" --directory "$s05_study/$panel"
+done
+for panel in synthetic early late wider; do
+    python3 -m scripts.s05_study compare --panel "$panel" \
+        --solver "$s05_study/kernels.so" --directory "$s05_study/$panel"
+done
+for workers in 1 4; do
+    /usr/bin/time -v python3 -m scripts.s05_study reference --panel late --archive "$s04_archive" \
+        --solver "$s05_study/reference.so" --directory "$s05_study/timing-$workers" \
+        --warmup 250 --samples 500 --jobs "$workers"
+done
+python3 -m scripts.s05_replay_budget --study "$s05_study" --counts "$s05_preflight/cost.json"
+python3 -m scripts.s05_replay_budget --draws 2048
+python3 -m scripts.s05_replay_budget --draws 16384
+python3 -m unittest discover -s tests -p 'test_s05*.py' -v
+python3 -m unittest discover -s tests -p test_evaluate_development.py -v
+python3 tools/check.py
+```
+
+Use a fresh directory for repeated runs that write immutable JSON. The fixed-seed serial and parallel `timing-*/hmc.tsv` files must match byte for byte. See the [proposed screen](docs/S05_COMPUTE_PROTOCOL.md) and [bounded-study evidence](docs/S05_COMPUTE_RESULTS.md).
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.

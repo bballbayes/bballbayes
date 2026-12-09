@@ -131,6 +131,9 @@ class Native:
         self.dll.s05_chain.argtypes = dataset + [ct.c_ulonglong, ct.c_int, ct.c_int, ints,
                                                   ct.c_int, doubles, doubles]
         self.dll.s05_chain.restype = None
+        if hasattr(self.dll, "s05_metric_chain"):
+            self.dll.s05_metric_chain.argtypes = self.dll.s05_chain.argtypes
+            self.dll.s05_metric_chain.restype = None
 
     def gradient(self, panel, drift, state):
         c = panel.conditional(drift)
@@ -164,8 +167,8 @@ def chain(task):
     stats = (ct.c_double * 4)()
     solver = Native(binary)
     start, cpu = perf_counter(), process_time()
-    solver.dll.s05_chain(ct.byref(c), games, prior, seed, warmup, samples, indices, len(columns),
-                         values, stats)
+    sampler = solver.dll.s05_metric_chain if len(additional) > 1 and additional[1] else solver.dll.s05_chain
+    sampler(ct.byref(c), games, prior, seed, warmup, samples, indices, len(columns), values, stats)
     seconds, cpu_seconds = perf_counter() - start, process_time() - cpu
     return {
         "seconds": seconds, "cpu_seconds": cpu_seconds, "evaluations": int(stats[2]),

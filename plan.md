@@ -57,7 +57,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.01 — Predictive distribution
 
-**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. Owner review of the compute or reference-inference path is pending. S05.02 and S05.03 depend on S05.01. [Preflight results](docs/S05_PREFLIGHT_RESULTS.md)
+**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. The bounded computational study reached the owner gate. Preconditioned HMC passed the conditional panel diagnostics. No approximation met the full proposed agreement screen. S05.02 and S05.03 depend on S05.01. [Bounded study](docs/S05_COMPUTE_RESULTS.md) · [Preflight](docs/S05_PREFLIGHT_RESULTS.md)
 
 **Dependencies.** S04 and approved D-03/D-04 probability design.
 

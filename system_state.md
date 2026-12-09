@@ -1,14 +1,14 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** Branch `model/s05-joint-probability` descends from `e974987`. S05 exploratory approval is recorded at `f90d71e`. The preflight commit has subject `S05.01: Verify conditional inference and record the replay blocker`.
+**Verified 2026-12-09 UTC.** The dedicated local branch `model/s05-compute-study` descends from `54c4be1`. Study commit subject `S05.01: Benchmark bounded conditional inference alternatives`. The approved exploratory probability design is recorded at `f90d71e`.
 
 | Area | Current state |
 | --- | --- |
-| Implementation | S04 champion and challenger remain frozen. S05 predictive primitives, conditional HMC and pilot diagnostics are implemented and tested. Full S05.01 acceptance and S05.02–S05.03 are pending. [Preflight](docs/S05_PREFLIGHT_RESULTS.md) |
+| Implementation | S04 references are frozen. S05 retains the approved design and C++ HMC, with an optional kinetic preconditioner. Numerical integration, sparse Laplace, mean-field VI and SMC are study paths. S05.01–S05.03 remain open. [Study](docs/S05_COMPUTE_RESULTS.md) |
 | Deployment | No deployment is recorded. |
-| Verification | Eight S05 tests, nine frozen evaluator tests, all 95 offline tests, numerical checks, native build and GPU kernel parity passed. Julia and compiled CPU paths were profiled. The frozen evaluator and reference code match the prior checkpoint. |
-| Data and holdout | S05 pilots used synthetic and pinned earlier development inputs. The outer schedules were used to count workload. The 2025–26 holdout stayed protected. Independent qualification and fresh qualified evaluation are pending. |
-| Known limitations | A late four-chain conditional fit took about 23 seconds for one prefix draw. The full retrospective workload projects to 9.64 host-hours per prefix draw before additional stages. Wider conditional priors missed R-hat and bulk ESS targets even on longer runs. Synthetic draw-count checks did not test the full nested posterior. |
-| Decisions | The five design decisions are approved. D-04 remains frozen. A replacement for reference inference or separately resourced exact replay awaits owner authorization. [Decision register](decisions.md) |
+| Verification | Four bounded HMC panels passed convergence and predictive precision. Ten S05 tests, nine frozen evaluator tests, all 97 offline tests, native builds, independent count and derivative checks, and seeded serial/parallel and archived identity-path parity passed. |
+| Data and holdout | The study used synthetic and pinned provider-proxy history through 2023, plus preflight aggregate replay counts. Ending year 2026 remained protected. Independent qualification and qualified evaluation are pending. |
+| Known limitations | The full fold-prefix posterior and modular mixture remain unverified. Sparse Laplace had clear league-rate mean discrepancies on two panels. All study paths have unresolved fidelity. Candidate GPU runtime was unavailable in the sandbox. |
+| Decisions | D-03 authorizes the completed bounded study. Keep D-04 frozen. Retain CPU HMC and consider further proof of sparse inference fidelity. Separate owner approval governs approximation adoption and the full empirical replay. [Decision register](decisions.md) |
 
-**Next action.** Resolve the S05 compute gate with the owner before executing the full modular posterior replay. [Measured workload](docs/S05_PREFLIGHT_RESULTS.md#reference-compute-and-replay-cost)
+**Next action.** Owner review of the bounded evidence and conditional compute options before either adoption or full empirical replay.

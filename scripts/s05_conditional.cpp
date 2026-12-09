@@ -118,9 +118,42 @@ private:
     std::vector<double> centered;
 };
 
-double kinetic(const std::vector<double>& momentum) {
+std::vector<double> kinetic_metric(const Context& c, const Game* games, int size, bool adapt) {
+    std::vector<double> precision(size, 1.0);
+    if (!adapt) return precision;
+    const double pace_variance = c.pace_noise * c.pace_noise;
+    const double side = c.side_noise / std::sqrt(2.0);
+    const double common = std::hypot(c.shared_noise, side);
+    for (int g = 0; g < c.games; ++g) {
+        const Game& row = games[g];
+        const double home = std::max(1.0, row.home_score);
+        const double away = std::max(1.0, row.away_score);
+        const double both = home + away;
+        precision[row.home] += home * c.offense_scale * c.offense_scale;
+        precision[row.away] += away * c.offense_scale * c.offense_scale;
+        precision[c.teams + row.away] += home * c.defense_scale * c.defense_scale;
+        precision[c.teams + row.home] += away * c.defense_scale * c.defense_scale;
+        const double pace = 1 / pace_variance + c.beta * c.beta * both;
+        const double team = pace * c.team_pace_scale * c.team_pace_scale / 4;
+        precision[2 * c.teams + row.home] += team;
+        precision[2 * c.teams + row.away] += team;
+        if (c.drift) {
+            precision[3 * c.teams] += pace * c.league_pace_scale * c.league_pace_scale;
+            precision[3 * c.teams + 1] += both * c.league_rate_scale * c.league_rate_scale;
+        }
+        precision[latent_start(c) + 2 * g] += both * common * common;
+        precision[latent_start(c) + 2 * g + 1] += both * side * side;
+    }
+    for (double& value : precision) value = 1 / std::sqrt(value);
+    return precision;
+}
+
+double kinetic(const std::vector<double>& momentum, const std::vector<double>& inverse_scale) {
     double out = 0;
-    for (double x : momentum) out += x * x;
+    for (std::size_t k = 0; k < momentum.size(); ++k) {
+        const double scaled = momentum[k] * inverse_scale[k];
+        out += scaled * scaled;
+    }
     return out / 2;
 }
 
@@ -138,18 +171,21 @@ extern "C" double s05_gradient(const Context* context, const Game* games, const 
     return Conditional(*context, games, prior).evaluate(state, gradient);
 }
 
-extern "C" void s05_chain(const Context* context, const Game* games, const double* prior,
-                         unsigned long long seed, int warmup, int samples, const int* indices,
-                         int monitors, double* output, double* stats) {
+namespace {
+
+void sample_chain(const Context* context, const Game* games, const double* prior,
+                  unsigned long long seed, int warmup, int samples, const int* indices,
+                  int monitors, double* output, double* stats, bool precondition) {
     Conditional model(*context, games, prior);
     const int size = model.size();
+    const auto metric = kinetic_metric(*context, games, size, precondition);
     std::vector<double> state(size), gradient(size), proposed(size), proposed_gradient(size),
         momentum(size);
     std::mt19937_64 engine(seed);
     std::normal_distribution<double> normal;
     std::uniform_real_distribution<double> uniform(0, 1);
     std::uniform_int_distribution<int> path(8, 23);
-    for (double& x : state) x = 0.1 * normal(engine);
+    for (double& x : state) x = (precondition ? 0.5 : 0.1) * normal(engine);
     double log_density = model.evaluate(state.data(), gradient.data());
     double log_step = std::log(0.05);
     double log_step_sum = 0;
@@ -157,22 +193,22 @@ extern "C" void s05_chain(const Context* context, const Game* games, const doubl
     for (int i = 0; i < warmup + samples; ++i) {
         proposed = state;
         proposed_gradient = gradient;
-        for (double& x : momentum) x = normal(engine);
-        double current_energy = -log_density + kinetic(momentum);
+        for (int k = 0; k < size; ++k) momentum[k] = normal(engine) / metric[k];
+        double current_energy = -log_density + kinetic(momentum, metric);
         double new_density = log_density;
         double step = std::exp(log_step) * (0.85 + 0.30 * uniform(engine));
         int steps = path(engine);
         for (int j = 0; j < steps; ++j) {
             for (int k = 0; k < size; ++k) {
                 momentum[k] += step * proposed_gradient[k] / 2;
-                proposed[k] += step * momentum[k];
+                proposed[k] += step * (momentum[k] * metric[k]) * metric[k];
             }
             new_density = model.evaluate(proposed.data(), proposed_gradient.data());
             ++evaluations;
             if (!std::isfinite(new_density)) break;
             for (int k = 0; k < size; ++k) momentum[k] += step * proposed_gradient[k] / 2;
         }
-        const double error = -new_density + kinetic(momentum) - current_energy;
+        const double error = -new_density + kinetic(momentum, metric) - current_energy;
         const bool finite = std::isfinite(error);
         const double probability = finite ? std::exp(std::min(0.0, -error)) : 0;
         if (uniform(engine) < probability) {
@@ -207,4 +243,20 @@ extern "C" void s05_chain(const Context* context, const Game* games, const doubl
     stats[1] = divergences;
     stats[2] = evaluations;
     stats[3] = std::exp(log_step);
+}
+
+} // namespace
+
+extern "C" void s05_chain(const Context* context, const Game* games, const double* prior,
+                          unsigned long long seed, int warmup, int samples, const int* indices,
+                          int monitors, double* output, double* stats) {
+    sample_chain(context, games, prior, seed, warmup, samples, indices, monitors, output, stats,
+                 false);
+}
+
+extern "C" void s05_metric_chain(const Context* context, const Game* games, const double* prior,
+                                 unsigned long long seed, int warmup, int samples,
+                                 const int* indices, int monitors, double* output, double* stats) {
+    sample_chain(context, games, prior, seed, warmup, samples, indices, monitors, output, stats,
+                 true);
 }
