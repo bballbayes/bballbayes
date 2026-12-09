@@ -153,3 +153,13 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Prepared and verified 2026-12-09 UTC.** The evidence is in the local commit with subject `S04.03: Record point-model evidence for the owner exit gate`. The owner's candidate decision remains open in the plan.
 
 **Evidence.** Recorded the formulas, assumptions, full-grid sensitivity, training manifests, advance selection lock, component errors, overtime and cold-start slices, anchor drift, and residual covariance diagnostics. The independent audit recalculated selection from all 1,407,078 inner forecast rows, reproduced 91,920 outer rows under a second hash seed and checked the full cold replay, seasonal and pooled scores, block intervals and score-bias decomposition. The 341-file private archive passed checksum verification after transfer to its durable local directory. Its manifest digest is `77da302ca1659f87a69e038344cf505c5cd4c60a0290bbac4d080022d98e9109`. The additive recipe is recommended for owner review under D-03. The D-04 result is exploratory. Independent data qualification, fresh qualified evaluation and explicit holdout authorization still govern progression. [Report](docs/S04_POINT_MODEL_RESULTS.md) · [Decision register](decisions.md)
+
+## S04.03 — Document point-model candidates
+
+**Completed 2026-12-09 UTC.** Owner approval and its evidence are recorded in the local commit with subject `S04.03: Record owner adoption of the development champion`.
+
+**Original requirements.** Capture formulas, assumptions, hyperparameters, sensitivity analysis, training manifests and limitations. Recommend candidates based on approved validation rules and keep model training artifacts private.
+
+**Acceptance evidence.** The earlier evidence checkpoint independently reproduced the key aggregates, checked chronological access, and preserved a verified private archive. The owner accepted the inner-selected additive recipe with expanding weights, 0.8 retention and ridge 4 as the development champion, and retained the multiplicative recipe as challenger. Both outer seasons remain exposed development evidence. The S04 exit gate is satisfied within development scope. Independent qualification, fresh qualified evaluation, and separate release and holdout approvals remain mandatory. [Audit checkpoint](#s0403--point-model-evidence-checkpoint) · [Owner decision](decisions.md#d-03-through-d-06--open-design-and-release-decisions)
+
+**Checkpoint verification.** `git diff --check`, the frozen configuration hash, the nine targeted evaluator tests and all 87 tests in `python3 tools/check.py` passed. The evaluator, validation protocol, configuration and S03 reference runner matched `bbd0a1e`. This acceptance used the existing recorded evidence.

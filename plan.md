@@ -47,23 +47,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Inputs:** S03, FR-02/03, NFR-02, [approved S04 mathematical design](docs/MODEL_SPEC.md).
 
-**Entry gate passed.** The owner approved both links, the full-game score estimand, venue effects, shrinkage and tuning rules, and exploratory synthetic and provider-proxy inputs. The owner's acceptance of the resulting point-model recommendation remains at the exit gate. [Approvals](decisions.md#d-03-through-d-06--open-design-and-release-decisions)
-
-**S04.01 verified.** [Rating solver and benchmark evidence](completed.md#s0401--independent-team-ratings)
-
-**S04.02 verified.** [Point forecasts and frozen evaluation evidence](completed.md#s0402--pregame-score-model)
-
-### S04.03 — Document point-model candidates
-
-**Status.** Implementation, reports, independent audit and private archive are verified. The additive candidate recommendation is ready for the owner's S04 exit decision. [Results and recommendation](docs/S04_POINT_MODEL_RESULTS.md#candidate-recommendation)
-
-**Dependencies.** S04.02 and the approved validation protocol.
-
-**Requirements.** Capture formulas, assumptions, hyperparameters, sensitivity analysis, training manifests and limitations; recommend candidates based on approved validation rules, not on a single attractive metric. Keep model training artifacts private.
-
-**Acceptance checks.** Independent reproduction of key aggregates and no leakage; owner approves point model or explicitly requests another bounded development experiment. A worse model is a valid result, not a reason to invent improvements.
-
-**Exit gate:** reproducible point model and independent ratings, FR-02/03 evidence on approved development data.
+**Exit gate passed.** The owner adopted the locked additive development champion and retained the multiplicative challenger. [Ratings](completed.md#s0401--independent-team-ratings) · [Point forecasts](completed.md#s0402--pregame-score-model) · [Owner acceptance](completed.md#s0403--document-point-model-candidates)
 
 ## S05 — Bayesian/probabilistic model and calibration
 

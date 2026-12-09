@@ -4,6 +4,11 @@
 
 **BBallBayes** develops reproducible, probabilistic basketball forecasts using Bayesian inference and multivariate regression. The source is publicly viewable and proprietary, with all rights reserved. Only the owner can authorize adding or changing a software license.
 
+## Development funding and resources
+
+- Keep all development independently funded and on personal time. Use personally owned or commercially acquired resources.
+- Prohibit institutional computing allocations, sponsored research resources, institutional proprietary data, and university-funded personnel in development. Existing data-rights, qualification, and paid-service approval requirements apply to all resource use. [Funding and resource decision](decisions.md#gov-02--independent-development-funding-and-resources)
+
 ## Before beginning or resuming work
 
 1. Read this file and the root [plan](plan.md), [completion record](completed.md), [decision register](decisions.md), and [current state](system_state.md). Read the applicable [PRD](docs/PRD.md), approved domain specifications, task-linked designs, and [local commands](README.md). Repeat this check after an interruption or context reset.
@@ -35,6 +40,7 @@ Stop at the approved session's exit gate. A later session requires separate owne
 - Development is limited to ending years 2017–2025. Protect the 2025–26 holdout (ending year 2026) until a separately approved, frozen evaluation. Never infer verified Division I membership from CBBD directory presence or fabricate missing statistics.
 - Model possessions separately from scoring efficiency. Do not use LLM outputs as production predictions.
 - Keep frozen deterministic comparators and require chronological out-of-sample evidence before increasing model complexity, using adaptive ensembles, or selecting models by team. Preserve paired predictions, coverage, uncertainty and calibration evidence under the approved validation protocol.
+- If an earlier evaluation informs a correction or calibration, treat that evaluation as development exposure for the changed model. Require fresh independent evidence before making an independent validation claim. Keep the S04 champion as issued and preserve its 2024 and 2025 evidence history.
 - Freeze candidate specifications, parameters, input manifests, evaluation code, metrics, thresholds and seeds before separately authorized holdout evaluation. A failed holdout cannot be used for iterative tuning. Production release requires independent data qualification and fresh evaluation on qualified data.
 - Keep public products focused on sports analytics, forecasting, statistical journalism and coaching support. Prohibit gambling recommendations, staking strategies, wagering-specific alerts, sportsbook affiliations, gambling-profit claims, and features that promote or facilitate wagering. Use external market-implied probabilities solely as statistical benchmarks after licensing, legal and compliance review.
 - Generate public numbers from validated statistical outputs. Generative AI may explain those outputs. Require published factual claims and figures to be verified and traceable to approved sources and a versioned structured report. Preserve as-issued forecasts, public corrections and causal limitations on counterfactual claims.
@@ -44,5 +50,7 @@ See the [validation protocol](docs/VALIDATION_SPEC.md) and [intended-use safegua
 ## Engineering conventions
 
 Prefer a minimal, modular, API-first design with one prediction engine for the website, web app, iOS, and Android. Prefer FOSS dependencies with reviewed licenses. Document consequential architectural and mathematical choices.
+
+Profile computational workloads. Exploit available CPU parallelism and GPU acceleration where mathematically appropriate and supported by measured end-to-end gains. Preserve a CPU-only path, numerical precision, reproducibility, and scientific integrity. Consider Python, compiled Python, C/C++, and Julia for intensive workloads using empirical comparisons rather than language preference. Record computational performance, resource utilization, and hardware requirements with the workload, software versions, precision, and verification evidence. [Computational engineering decision](decisions.md#eng-04--profile-driven-computational-engineering)
 
 Use Python four-space indentation, `snake_case` modules and functions, and `PascalCase` classes. Name units, time windows, and tests clearly. Keep exact setup, run, and verification commands in [README.md](README.md). For pull requests, summarize the purpose, related issues, verification, and statistical evaluation windows and metrics where applicable.
