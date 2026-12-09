@@ -13,7 +13,7 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 
 Check the current checkpoint before starting a task. The remaining queue defines session dependencies and acceptance checks. Owner authorization sets the session scope. [Current state](system_state.md) · [Operating instructions](AGENTS.md) · [Remaining plan](plan.md) · [Completed work](completed.md) · [Decision register](decisions.md)
 
-Keep private material outside version control. Public technical work and offline tests use the committed files. The [synchronization plan](docs/PUBLIC_SYNC_PLAN.md) records the proposed public-history and publication gates.
+Keep private material outside version control. Public technical work and offline tests use the committed files. The [synchronization plan](docs/PUBLIC_SYNC_PLAN.md) records the approved synchronization controls and the separate first-publication gate.
 
 ### Local verification
 

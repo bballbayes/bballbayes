@@ -32,7 +32,7 @@ Stop at the approved session's exit gate. A later session requires separate owne
 - The next task needs an unresolved owner decision, a specification or release threshold change, or a missing approved dependency. An independent task may proceed only when explicitly identified and still within the approved session.
 - A material security, privacy, leakage, unauthorized holdout access, or data-rights issue is found. Preserve evidence safely and report the issue without revealing restricted data.
 - A toolchain, permission, quota, budget, or environment blocker prevents required verification, or two materially different remediation attempts make no progress. Record what remains incomplete and the exact blocker.
-- The next operation needs separate permission for authenticated data access or API calls, protected holdout access, a push or merge, deployment, destructive Git operations, paid services or credits, or app-store submission. Honor explicit prohibitions and sandbox approvals. Do not edit rules or acceptance criteria to grant authority.
+- The next operation needs separate permission for authenticated data access or API calls, protected holdout access, a GitHub operation outside the approved synchronization policy, deployment, destructive Git operations, paid services or credits, or app-store submission. Honor explicit prohibitions and sandbox approvals. Do not edit rules or acceptance criteria to grant authority.
 
 ## Security and scientific integrity
 
@@ -46,7 +46,7 @@ Stop at the approved session's exit gate. A later session requires separate owne
 - Keep public products focused on sports analytics, forecasting, statistical journalism and coaching support. Prohibit gambling recommendations, staking strategies, wagering-specific alerts, sportsbook affiliations, gambling-profit claims, and features that promote or facilitate wagering. Use external market-implied probabilities solely as statistical benchmarks after licensing, legal and compliance review.
 - Generate public numbers from validated statistical outputs. Generative AI may explain those outputs. Require published factual claims and figures to be verified and traceable to approved sources and a versioned structured report. Preserve as-issued forecasts, public corrections and causal limitations on counterfactual claims.
 
-The [public synchronization plan](docs/PUBLIC_SYNC_PLAN.md) proposes future GitHub gates. Current session authorization governs every push.
+Use the approved [GitHub synchronization rules](docs/PUBLIC_SYNC_PLAN.md#standing-synchronization-rules). Commit completed work packages locally. After the first publication is separately authorized, synchronize only explicitly designated sanitized development branches at completed session exits and owner decision gates, after acceptance, security, privacy and licensing checks. Session restrictions take precedence. Force pushes, blanket ref pushes, merges into `main` and branch deletions require explicit owner approval. Report a synchronization blocker and retain the local checkpoint if the authorized push cannot run.
 
 See the [validation protocol](docs/VALIDATION_SPEC.md) and [intended-use safeguards](decisions.md#d-08--intended-use-and-publication-safeguards) for public approval and scope boundaries.
 

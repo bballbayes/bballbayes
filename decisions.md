@@ -132,9 +132,9 @@ The owner selected the paired link-scale comparison over the single-family and s
 
 ## GOV-03 — Public history and synchronization controls
 
-- **Status.** The owner authorized local privacy preparation and backups. The history sanitization plan and standing development-branch synchronization rules await owner approval.
+- **Status.** The owner approved the isolated history sanitization, public name attribution with GitHub noreply email, verified private recovery, and standing development-branch synchronization rules. The first public push remains a separate owner gate.
 - **Rationale.** Keep public technical requirements and aggregate evidence versioned, retain private owner context under ignored local storage, and review reachable history before its first publication. A clean tip alone leaves its ancestors visible to recipients.
-- **Alternatives.** Publishing a clean snapshot would simplify disclosure control but lose public commit lineage. Sanitizing a quarantined publication clone preserves reviewed history and leaves original recovery evidence private. [Proposed plan and required checks](docs/PUBLIC_SYNC_PLAN.md)
+- **Alternatives.** Publishing a clean snapshot would simplify disclosure control but lose public commit lineage. Sanitizing a quarantined publication clone preserves reviewed history and leaves original recovery evidence private. [Synchronization rules and required checks](docs/PUBLIC_SYNC_PLAN.md)
 
 ## ENG-04 — Profile-driven computational engineering
 
