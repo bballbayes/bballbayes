@@ -10,6 +10,8 @@ The bounded study resolved conditional HMC mixing on four panels by using a fixe
 
 ## Proposed first Bayesian candidate
 
+S05.03 formalizes this architecture for owner mathematical review. Use its exact feature set, block boundaries, integer law, numerical tolerances and benchmark gates for the proposed candidate. [Mathematical specification](S05_COMPONENT_CALIBRATION_SPEC.md)
+
 Use the locked S04 forecast components at each cutoff as offsets. For each paired-box, earlier-only prequential observation let `P*` be predicted possessions and `qH*, qA*` the two predicted rates. Define a three-dimensional residual from observed pace `P` and scores `YH, YA`.
 
 ```text
@@ -45,6 +47,6 @@ The five rows specify alternative likelihoods, priors or predictive laws. Exact 
 2. If approved, verify conjugate posterior calculations and the lattice forecasts on synthetic known answers. Measure finite means, calibration uncertainty, tail stability, compute and storage. Use pinned earlier chronological folds to test accuracy before asking for a new outer replay. Preserve unchanged D-04 point improvement, paired bootstrap, seasonal coverage, log loss/Brier, CRPS, ECE and interval gates.
 3. Require independent data qualification, fresh evaluation on qualified inputs and a separately authorized freeze and protected 2025–26 access before a release claim. For Live and Courtside, separately qualify event-level data and establish correctness under delayed or reversed observations before testing latency or decisions. Keep the pregame shared engine independent of those extensions.
 
-For planning, six mode/fold fits over at most 26,057 earlier observations each with a six-column design would take about 5.6 million Gram-matrix terms. This is an operation estimate. Numerical integration, forecast artifact generation and frozen scoring determine the actual end-to-end cost. A local CPU benchmark can measure that cost after architecture approval.
+The formal specification uses one covariance fit and one four-column coefficient fit per retrospective timing mode, shared across outer folds. It sets a measured CPU benchmark gate that includes numerical integration, forecast artifacts and frozen scoring.
 
-The current authorization ends with the evidence and this proposal. Owner approval is pending for the revised Bayesian model.
+Owner mathematical approval of the formal specification is pending. Implementation, fitting and empirical evaluation require a subsequent authorized session.

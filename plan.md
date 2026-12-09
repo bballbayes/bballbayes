@@ -57,7 +57,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.01 — Predictive distribution
 
-**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. The bounded computational study reached the owner gate. Preconditioned HMC passed the conditional panel diagnostics. No approximation met the full proposed agreement screen. S05.02 and S05.03 depend on S05.01. [Bounded study](docs/S05_COMPUTE_RESULTS.md) · [Preflight](docs/S05_PREFLIGHT_RESULTS.md)
+**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. The bounded computational study reached the owner gate. Preconditioned HMC passed the conditional panel diagnostics. No approximation met the full proposed agreement screen. The hierarchical candidate comparison depends on full posterior verification. The component calibration design proceeds under its separate owner-authorized specification track. [Bounded study](docs/S05_COMPUTE_RESULTS.md) · [Preflight](docs/S05_PREFLIGHT_RESULTS.md)
 
 **Dependencies.** S04 and approved D-03/D-04 probability design.
 
@@ -67,7 +67,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.02 — Calibration and model comparison
 
-**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The candidate comparison remains queued. The owner has the proposed tractable Bayesian architecture for review. [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
+**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The candidate comparison remains queued. The component calibration specification awaits owner mathematical review. [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
 
 **Dependencies.** The candidate comparison requires an approved predictive distribution and chronological calibration protocol. The owner separately authorized the paired residual benchmark track under the existing D-03 design and frozen D-04 protocol.
 
@@ -75,15 +75,17 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Acceptance checks.** Known-answer scoring tests; chronological calibration; empirical coverage and calibration by sample size, season and relevant slices; report tradeoffs and uncertainty without using 2026.
 
-### S05.03 — Candidate recommendation
+### Candidate recommendation after the S05.03 owner gate
 
-**Dependencies.** S05.02 and owner candidate decision.
+**Status.** S05.03 formalized the proposed component calibration. Implementation, fitting, numerical and compute verification, and outer comparison require subsequent owner authorization. [Specification](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [S05.03 record](completed.md#s0503--revised-bayesian-component-calibration-specification)
+
+**Dependencies.** Owner mathematical approval, a verified candidate implementation, and the S05.02 candidate comparison.
 
 **Requirements.** Produce model card and reproducible development evidence; propose final model and locked thresholds, preserving failure cases. Decide whether a more complex Bayesian method materially helps versus simpler calibrated forecasts.
 
 **Acceptance checks.** Owner approves candidate and release criteria; unresolved failed diagnostics remain visible.
 
-**Exit gate:** frozen candidate methodology ready for independent release evaluation, not yet production-approved.
+**Exit gate.** Owner review of the candidate recommendation and frozen methodology before independent evaluation and a separate release decision.
 
 ## S06 — Controlled holdout and release evaluation
 
