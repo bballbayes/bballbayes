@@ -1,6 +1,6 @@
 # S05 probabilistic model design proposal
 
-**2026-12-09 UTC · D-03 · Owner approval pending.** This proposal defines an exploratory probabilistic comparison for FR-04 and NFR-02. The S04 additive recipe is the development point champion, with expanding weights, 0.8 offseason retention and ridge 4. Preserve its forecasts and the locked multiplicative challenger. Compare a paired residual reference with a hierarchical joint model. Apply the frozen D-04 evaluation protocol and preserve independent qualification, fresh qualified evaluation, and the separate 2025–26 holdout gate. [Owner decision](../decisions.md#d-03-through-d-06--open-design-and-release-decisions) · [Frozen protocol](VALIDATION_SPEC.md)
+**2026-12-09 UTC · D-03 · Owner approved for exploratory execution.** This design defines a probabilistic comparison for FR-04 and NFR-02. The S04 additive recipe is the development point champion, with expanding weights, 0.8 offseason retention and ridge 4. Preserve its forecasts and the locked multiplicative challenger. Compare a paired residual reference with a hierarchical joint model. Apply the frozen D-04 evaluation protocol and preserve independent qualification, fresh qualified evaluation, and the separate 2025–26 holdout gate. [Owner decision and execution requirements](../decisions.md#d-03-through-d-06--open-design-and-release-decisions) · [Frozen protocol](VALIDATION_SPEC.md)
 
 ## 1. Forecast and evidence contract
 

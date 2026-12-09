@@ -53,7 +53,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Inputs:** S04, FR-04, NFR-02, approved D-03/D-04.
 
-**Owner gate:** approve the [S05 design and execution choices](docs/S05_PROBABILISTIC_DESIGN.md#8-owner-decisions-and-implementation-gates). The proposal specifies the frozen paired residual reference, hierarchical joint full-game likelihood, priors, chronological inference, predictive intervals, drift diagnostics and benchmark plan. S05.01–S05.03 await approval.
+**Entry gate passed.** The owner approved the [S05 design and execution choices](docs/S05_PROBABILISTIC_DESIGN.md#8-owner-decisions-and-implementation-gates) at `e974987` and recorded additional mathematical and computational acceptance requirements under D-03. A replacement for reference inference and the final candidate decision require separate approval. [Decision register](decisions.md#d-03-through-d-06--open-design-and-release-decisions)
 
 ### S05.01 — Predictive distribution
 
