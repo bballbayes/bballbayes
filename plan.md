@@ -45,11 +45,13 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ## S04 — Opponent-adjusted ratings and pregame point predictions
 
-**Inputs:** S03, FR-02/03, NFR-02, `docs/MODEL_SPEC.md` (new, owner-reviewed).
+**Inputs:** S03, FR-02/03, NFR-02, [S04 mathematical design proposal](docs/MODEL_SPEC.md) (pending owner approval).
 
 **Owner gate:** approve mathematical formulation and candidate model family. Proposed: regularized offense/defense ratings and pace component, separate scoring efficiency from possessions, season-transition shrinkage, home/neutral venue effects; no imported third-party ratings in the model. Define expected full-game vs regulation estimand and overtime handling before fitting.
 
 ### S04.01 — Independent team ratings
+
+**Status.** The D-03 mathematical proposal is ready for owner review. Implementation and empirical fitting await the design decision. [Approval items](docs/MODEL_SPEC.md#9-owner-approval)
 
 **Dependencies.** S03 and owner approval of D-03 point-model design. Mixed-division comparison requires verified crosswalks.
 

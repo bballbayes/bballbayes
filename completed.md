@@ -107,3 +107,13 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 - D-07 and D-08 record the shared technical architecture and intended-use safeguards. Data qualification, licensing, scientific verification and separate deployment approval govern the technical roadmap. [Operating instructions](AGENTS.md) · [Technical roadmap](plan.md#technical-roadmap-and-feasibility)
 
 **S03 exit gate.** Confirmed reproducible baselines and approved executable development validation. No 2025–26 holdout access, provider requests, product launch, or post-MVP implementation occurred. S04 design and execution require separate owner authorization. S02 independent qualification, fresh qualified evaluation and explicit release authorization remain mandatory.
+
+## S04 — Mathematical design proposal checkpoint
+
+**Prepared and verified 2026-12-09 UTC.** The proposal and evidence are in the local commit with subject `S04: Propose mathematical design for opponent-adjusted forecasts`. S04.01–S04.03 remain pending in the plan.
+
+**Scope.** Prepare the owner-reviewable D-03 design for simultaneous opponent-adjusted offense, defense and pace. Compare links, venue effects, recency, transition and pooling policies. Specify leakage-safe tuning, frozen baseline comparisons and compatibility with Bayesian, simulation, player-level and ensemble extensions. Preserve qualification and stop before empirical fitting.
+
+**Verification evidence.** Checked the proposal against the frozen S03 protocol and its implementation records. `sha256sum docs/validation_config.json` matched the approved digest `2ae0ab81ee56e7a18c10888864a947e50b4443feb85f1b48c212887e4763356c`. An independent synthetic arithmetic check verified opponent-defense direction, neutral swap, additive venue margin and total, reciprocal multiplicative venue effects, a bipartite non-identification example, the quasi-loss minimum at the arithmetic mean, and the grid size. Checked local documentation links and `git diff --check`. `python3 -m unittest discover -s tests -p test_evaluate_development.py -v` passed 9 tests. `python3 tools/check.py` passed the full 76-test offline suite.
+
+**Approval gate.** The design awaits owner approval, including venue scale and exploratory profile scope. This checkpoint involved no model implementation, empirical fit, private cache reads, provider API calls or holdout access. [Proposal and approval items](docs/MODEL_SPEC.md#9-owner-approval)
