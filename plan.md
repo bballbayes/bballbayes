@@ -12,7 +12,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S02.02 — Qualify season membership and contest scope
 
-**Status.** Source review, proposed thresholds, and synthetic verification of the offline crosswalk and coverage diagnostics are available. A supplemental Kaggle 2025 score audit is prepared. Acquisition awaits verification of the 2025 competition terms. Full qualification still requires approved independent membership and countability evidence, complete result coverage, and owner approval of the thresholds. [Source and threshold proposal](docs/S02_QUALIFICATION.md)
+**Status.** The owner approved the per-season qualification thresholds on 2026-12-09. Offline crosswalk and coverage diagnostics have synthetic verification. A supplemental Kaggle 2025 score audit is prepared, and acquisition awaits verification of the 2025 competition terms. Full qualification still requires approved independent membership and countability evidence and complete result coverage. [Source and approved thresholds](docs/S02_QUALIFICATION.md)
 
 **Dependencies.** [S02.01](completed.md#s0201--reproducible-engineering-foundation), approved local snapshots with documented use rights, and owner-approved coverage thresholds for acceptance.
 
@@ -22,33 +22,27 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S02.03 — Record qualification and freeze development dataset interface
 
-**Status.** Remediation and a private dataset interface are proposed. The interface freeze is blocked on S02.02 and the owner decisions below. [Interface proposal](docs/S02_QUALIFICATION.md#remediation-and-proposed-dataset-interface)
+**Status.** Thresholds and exploratory data use are approved. The qualified interface freeze still depends on the independent audit and remediation decisions. Exploratory S03 development can use the separately approved profiles. [Qualified interface proposal](docs/S02_QUALIFICATION.md#remediation-and-proposed-dataset-interface) · [DATA-03](decisions.md#data-03--exploratory-model-development-profiles)
 
 **Dependencies.** S02.02 and owner decisions on thresholds, approved uses, and remediation.
 
 **Requirements.** Record the coverage thresholds approved for qualification and propose remediation for missing games, fields, membership and completion proxies. Document approved data usage, schemas, private snapshot manifest, and how access is scoped.
 
-**Acceptance checks.** Owner-approved thresholds and legal/coverage evidence before marking D-01/D-02 resolved. If reference data or rights remain unavailable, complete only S02.01 if it passes and record S02.02–S02.03 as blocked. Development on synthetic data and expressly labeled provider-proxy exploratory data may continue only with owner approval; no verified D-I performance or release claims.
+**Acceptance checks.** Evaluate the approved thresholds against legal and coverage evidence before marking D-01/D-02 resolved. If reference data or rights remain unavailable, leave S02.02–S02.03 open. DATA-03 authorizes synthetic and expressly labeled provider-proxy exploration within S03 boundaries. Verified Division I claims and production release require independent qualification.
 
 **Exit gate:** reproducible foundation; independent reference accepted or explicitly documented as blocking the release. No paid data or external credentials without approval.
 
 ## S03 — Chronological experiment harness and baseline
 
-**Inputs:** normalization and approved data eligibility, D-03/D-04, proposed `docs/VALIDATION_SPEC.md`.
+**Inputs:** S01 normalization, [S03.01 development feature interface](completed.md#s0301--dataset-and-feature-interfaces), [DATA-03](decisions.md#data-03--exploratory-model-development-profiles), D-03/D-04, and the eventual `docs/VALIDATION_SPEC.md`.
 
-**Owner gate:** approve experimental split, baseline definitions, metric formulas, evaluation populations, comparison thresholds, and holdout procedure before empirical experiments. Proposed: initial training 2017–2023, rolling/expanding chronological validation in 2024–2025; no tuning on 2026. If a validation season becomes training for a later fold, only after its eligible completion and under the frozen protocol.
-
-### S03.01 — Dataset and feature interfaces
-
-**Dependencies.** S02 dataset interface, S01 normalization, and S03 owner gate. Verified membership is required for empirical Division I claims.
-
-**Requirements.** Implement point-in-time feature generation and model-ready snapshots with explicit prediction cutoff, retrospective 12/24/48-hour rules, strictly verified mode, version selection, priors and season boundaries. Use only earlier eligible games; preserve missingness and exclusions. No future schedule changes, ending Elo, final scores of the target game, or season-end aggregates in predictors. Distinguish label access for fitting/evaluation from feature eligibility.
-
-**Acceptance checks.** Adversarial synthetic leakage tests (future game, delayed ingestion, correction, reschedule, same-day games and unknown completion) pass; holdout guard rejects 2026 before query; reproducible input manifests; expected and excluded populations reconcile.
+**Owner gate:** approve experimental split, baseline definitions, metric formulas, evaluation populations, comparison thresholds, and holdout procedure before empirical experiments. Development engineering may use the approved profiles before the empirical gate. Proposed: initial training 2017–2023 and expanding chronological validation in 2024–2025. A validation season can enter later training only after eligible completion under the frozen protocol. The 2025–26 holdout remains reserved.
 
 ### S03.02 — Backtest runner and simple baselines
 
 **Dependencies.** S03.01 and approved baseline and metric definitions.
+
+**Status.** Awaiting approval of exploratory cohorts, folds, baseline definitions, missing-history and venue treatment, and metrics. [Decision proposal](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302)
 
 **Requirements.** Implement naive league/home-advantage and rolling team-stat baselines, scoring paired home/away predictions and derived margin/total. Provide standardized fold outputs, metrics, sample sizes and error distributions. Add a simple win-probability baseline if required by approved spec.
 
@@ -62,7 +56,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Acceptance checks.** Owner approves D-04 before opening any final holdout. Validation experiments already performed must be disclosed as development evidence. Save executable metric and split config and hash it.
 
-**Exit gate:** reproducible baseline and evaluation framework; empirical work requires data scope approval. Model methods not yet optimized.
+**Exit gate:** reproducible baselines and an approved evaluation framework. Exploratory empirical work requires the S03 methodology approvals. Production release requires independent qualification and the unchanged holdout gate.
 
 ## S04 — Opponent-adjusted ratings and pregame point predictions
 

@@ -110,6 +110,22 @@ The default output is `~/.local/share/bballbayes/normalized`. Use `--output-dir`
 
 The default snapshot is for data quality review. Use `--mode verified --as-of <timestamp>` to gate by exact-version capture evidence, or `--mode retrospective --as-of <timestamp> --reporting-delay 24` to use reconstructed historical eligibility. Supply the target's input cutoff with a UTC offset. The retrospective sensitivity options are 12 and 48 hours. Never construct pregame features from the ungated snapshot. [Data schema and quality rules](docs/DATA_PROCESSING.md#normalized-bundles) · [Cutoff and membership policy](docs/GAME_ELIGIBILITY.md)
 
+## S03 development features
+
+For a fixture with a known occurrence, build a normalized bundle at its 60-minute pregame cutoff, then extract the cutoff-bound history. The following values are illustrative fixture inputs. Use `--profile synthetic` for synthetic fixtures or `--profile provider-proxy` for the approved private development cache. Use new output paths in a private directory outside Git.
+
+```bash
+python3 scripts/normalize_cbbd.py --start-season 2025 --end-season 2025 \
+    --mode retrospective --as-of 2024-11-14T17:00:00Z --reporting-delay 24
+python3 scripts/build_development_features.py --bundle "$normalized_bundle" \
+    --output "$private_features_dir/game-99.json" --profile provider-proxy \
+    --mode retrospective --reporting-delay 24 --season 2025 --game-id 99 \
+    --home-team 1 --away-team 2 --tip 2024-11-14T18:00:00Z
+python3 -m unittest discover -s tests -p test_build_development_features.py -v
+```
+
+Set `normalized_bundle` to the path printed by the normalizer. Select `--mode verified` on both commands for strict cutoff evidence, or use the same alternate retrospective delay on both. The output contains histories, scope and lineage, with outcomes read separately for fitting or scoring. [Development interface](docs/S03_DEVELOPMENT_FEATURES.md)
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.
