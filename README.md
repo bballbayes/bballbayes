@@ -273,6 +273,31 @@ python3 tools/check.py
 
 Use a fresh directory for repeated runs that write immutable JSON. The fixed-seed serial and parallel `timing-*/hmc.tsv` files must match byte for byte. See the [proposed screen](docs/S05_COMPUTE_PROTOCOL.md) and [bounded-study evidence](docs/S05_COMPUTE_RESULTS.md).
 
+## S05 paired residual evaluation
+
+Run the approved paired residual benchmark and its independent diagnostic from the pinned S04 archive and the existing read-only cache. The bounded invocation uses a fresh private directory. The time limit covers bank construction, the earlier precision pilot, full chronological scoring and the independent audit. Keep all bank, row-level and draw artifacts outside Git.
+
+```bash
+s05_residual=$(mktemp -d)
+s04_archive="${BBALLBAYES_S04_ARCHIVE:?Set the path to the pinned private S04 archive}"
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
+    scripts/s05_residual_kernel.cpp -o "$s05_residual/residual.so"
+env -u CBBD_API_KEY PYTHONHASHSEED=1 timeout 1800 bash -e -c '
+    umask 077
+    python3 -m scripts.s05_residual_inputs --archive "$1" --output "$2"
+    python3 -m scripts.s05_residual_replay pilot --archive "$1" --output "$2" \
+        --library "$2/residual.so"
+    /usr/bin/time -v python3 -m scripts.s05_residual_replay evaluate --archive "$1" --output "$2" \
+        --library "$2/residual.so" --jobs 4
+    python3 -m tools.audit_s05_residual --archive "$1" --output "$2" --library "$2/residual.so"
+' _ "$s04_archive" "$s05_residual"
+python3 -m unittest discover -s tests -p 'test_s05*.py' -v
+python3 -m unittest discover -s tests -p test_evaluate_development.py -v
+python3 tools/check.py
+```
+
+Each mode's private `report.json` includes pooled and subgroup reliability bins with counts, CRPS, interval coverage and width, and common-set results. The private audit exports reliability diagrams. The packed chunks store unsigned little-endian 16-bit home and away counts in canonical cohort order. Each chunk covers 64 eligible rows (or the final remainder). For each scored row, the paired method's draws precede the independent method's draws. Missing rows consume no byte range. Start a fresh output directory if a run stops before final reports. See the [predeclared protocol](docs/S05_RESIDUAL_PROTOCOL.md), [evaluation evidence](docs/S05_RESIDUAL_RESULTS.md) and [Bayesian pathway proposal](docs/S05_REVISED_PATHWAY.md).
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.

@@ -67,7 +67,9 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.02 — Calibration and model comparison
 
-**Dependencies.** S05.01 and approved chronological calibration protocol.
+**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The candidate comparison remains queued. The owner has the proposed tractable Bayesian architecture for review. [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
+
+**Dependencies.** The candidate comparison requires an approved predictive distribution and chronological calibration protocol. The owner separately authorized the paired residual benchmark track under the existing D-03 design and frozen D-04 protocol.
 
 **Requirements.** Implement Brier/log loss, reliability curves with counts, interval coverage/width, and approved distributional score (e.g., CRPS) where appropriate. Fit any calibration only on permitted development partitions with chronological cross-fitting or separate calibration data. Compare to simpler probability baseline.
 

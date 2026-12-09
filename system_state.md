@@ -1,14 +1,14 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** The dedicated local branch `model/s05-compute-study` descends from `54c4be1`. Study commit subject `S05.01: Benchmark bounded conditional inference alternatives`. The approved exploratory probability design is recorded at `f90d71e`.
+**Verified 2026-12-09 UTC.** The local S05.02 checkpoint follows the bounded S05 compute study. [Compute evidence](docs/S05_REVISED_PATHWAY.md#compute-checkpoint)
 
 | Area | Current state |
 | --- | --- |
-| Implementation | S04 references are frozen. S05 retains the approved design and C++ HMC, with an optional kinetic preconditioner. Numerical integration, sparse Laplace, mean-field VI and SMC are study paths. S05.01–S05.03 remain open. [Study](docs/S05_COMPUTE_RESULTS.md) |
+| Implementation | The S04 point controls and compiled float64 hierarchical HMC are retained. The approved paired residual benchmark and independent diagnostic have a private chronological runner. A new closed-form Bayesian component calibration is proposed for owner review. |
 | Deployment | No deployment is recorded. |
-| Verification | Four bounded HMC panels passed convergence and predictive precision. Ten S05 tests, nine frozen evaluator tests, all 97 offline tests, native builds, independent count and derivative checks, and seeded serial/parallel and archived identity-path parity passed. |
-| Data and holdout | The study used synthetic and pinned provider-proxy history through 2023, plus preflight aggregate replay counts. Ending year 2026 remained protected. Independent qualification and qualified evaluation are pending. |
-| Known limitations | The full fold-prefix posterior and modular mixture remain unverified. Sparse Laplace had clear league-rate mean discrepancies on two panels. All study paths have unresolved fidelity. Candidate GPU runtime was unavailable in the sandbox. |
-| Decisions | D-03 authorizes the completed bounded study. Keep D-04 frozen. Retain CPU HMC and consider further proof of sparse inference fidelity. Separate owner approval governs approximation adoption and the full empirical replay. [Decision register](decisions.md) |
+| Verification | Reference scoring covered both full retrospective seasons at all three delays. The paired reference met the applicable retrospective calibration checks. The independent metric audit, 13 S05 tests, nine frozen evaluator tests and all 100 offline tests passed. [Reference evidence](docs/S05_RESIDUAL_RESULTS.md) |
+| Data and holdout | Provider-proxy development only. Banks end with 2023, and 2024–2025 label use is evaluation only. Strict issue evidence remains unavailable. Ending year 2026 remains protected. |
+| Known limitations | Subgroup uncertainty remains visible for overtime and cold starts. Full hierarchical prefix and cutoff mixture convergence is unverified. Independent qualification and fresh qualified evaluation are pending. |
+| Decisions | Keep D-04 frozen. The owner authorized the bounded benchmark, with separate approval required for the revised Bayesian model, approximation adoption or full hierarchical replay. [Decision register](decisions.md) |
 
-**Next action.** Owner review of the bounded evidence and conditional compute options before either adoption or full empirical replay.
+**Next action.** Owner review of the low-dimensional joint Gaussian calibration proposal before implementing a Bayesian candidate.
