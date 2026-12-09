@@ -9,6 +9,10 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 - **Initial focus** — Pregame predictions for NCAA Division I men's basketball.
 - **Future direction** — Live-game Bayesian forecasting.
 
+## Development workflow
+
+Check the current checkpoint before starting a task. The remaining queue defines session dependencies and acceptance checks. Owner authorization sets the session scope. [Current state](system_state.md) · [Operating instructions](AGENTS.md) · [Remaining plan](plan.md) · [Completed work](completed.md) · [Decision register](decisions.md)
+
 ## CBBD coverage diagnostic
 
 [`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) defaults to men's basketball seasons 2017–2026, covering 2016–17 through 2025–26. It uses Python 3.10 or later and the standard library. Use an explicit ending year of 2025 for development work to preserve the 2025–26 holdout.
@@ -21,7 +25,7 @@ source .venv/bin/activate
 python3 -m unittest discover -s tests -v
 ```
 
-Run the diagnostic from the repository root in a local Bash terminal. This command fills the private cache as needed and reports CBBD internal completeness. The prompt hides the API key and passes it to Python through the environment.
+Use the following command only with separate owner authorization for provider access. It fills the private cache as needed and reports CBBD internal completeness. Run it from the repository root in a local Bash terminal. The prompt hides the API key and passes it to Python through the environment.
 
 ```bash
 (
