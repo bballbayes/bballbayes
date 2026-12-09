@@ -12,8 +12,9 @@
 ## Before beginning or resuming work
 
 1. Read this file and the root [plan](plan.md), [completion record](completed.md), [decision register](decisions.md), and [current state](system_state.md). Read the applicable [PRD](docs/PRD.md), approved domain specifications, task-linked designs, and [local commands](README.md). Repeat this check after an interruption or context reset.
-2. Check `git status --short --branch`, recent commits, ancestry from the last accepted local checkpoint, and whether another agent or worktree is editing the same files. Use a dedicated feature branch. Preserve existing work and stop on conflicting changes you cannot reconcile within the approved scope.
-3. Confirm the owner-authorized session and task scope, dependencies, approved decisions, permitted data partitions, exact verification commands, and measurable acceptance checks. Resolve conflicts between specifications with the owner. The queue describes work and dependencies. Session authority comes from the owner.
+2. Consult `private/PRODUCT_STRATEGY.md` and `private/owners_log.md` when available locally for relevant owner context. Keep their contents private. Public technical development and testing can proceed with the public specifications when these files are absent. Session authorization and applicable approval gates still govern actions.
+3. Check `git status --short --branch`, recent commits, ancestry from the last accepted local checkpoint, and whether another agent or worktree is editing the same files. Use a dedicated feature branch. Preserve existing work and stop on conflicting changes you cannot reconcile within the approved scope.
+4. Confirm the owner-authorized session and task scope, dependencies, approved decisions, permitted data partitions, exact verification commands, and measurable acceptance checks. Resolve conflicts between specifications with the owner. The queue describes work and dependencies. Session authority comes from the owner.
 
 ## Autonomous work and acceptance
 
@@ -44,6 +45,8 @@ Stop at the approved session's exit gate. A later session requires separate owne
 - Freeze candidate specifications, parameters, input manifests, evaluation code, metrics, thresholds and seeds before separately authorized holdout evaluation. A failed holdout cannot be used for iterative tuning. Production release requires independent data qualification and fresh evaluation on qualified data.
 - Keep public products focused on sports analytics, forecasting, statistical journalism and coaching support. Prohibit gambling recommendations, staking strategies, wagering-specific alerts, sportsbook affiliations, gambling-profit claims, and features that promote or facilitate wagering. Use external market-implied probabilities solely as statistical benchmarks after licensing, legal and compliance review.
 - Generate public numbers from validated statistical outputs. Generative AI may explain those outputs. Require published factual claims and figures to be verified and traceable to approved sources and a versioned structured report. Preserve as-issued forecasts, public corrections and causal limitations on counterfactual claims.
+
+The [public synchronization plan](docs/PUBLIC_SYNC_PLAN.md) proposes future GitHub gates. Current session authorization governs every push.
 
 See the [validation protocol](docs/VALIDATION_SPEC.md) and [intended-use safeguards](decisions.md#d-08--intended-use-and-publication-safeguards) for public approval and scope boundaries.
 

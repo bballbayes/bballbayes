@@ -13,6 +13,8 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 
 Check the current checkpoint before starting a task. The remaining queue defines session dependencies and acceptance checks. Owner authorization sets the session scope. [Current state](system_state.md) · [Operating instructions](AGENTS.md) · [Remaining plan](plan.md) · [Completed work](completed.md) · [Decision register](decisions.md)
 
+Keep private material outside version control. Public technical work and offline tests use the committed files. The [synchronization plan](docs/PUBLIC_SYNC_PLAN.md) records the proposed public-history and publication gates.
+
 ### Local verification
 
 Use CPython 3.10 or later on POSIX with `sqlite3`, `venv`, and `unittest`. The S04 solver tests use GNU C++ and its system linker on Linux. The locked Python requirements file has no third-party packages. From the repository root, create an isolated environment and run the checks.
@@ -168,7 +170,7 @@ The freeze command prepares reproducibility hashes for review. The approved hold
 
 The experimental fitter uses the standard-library Python runner and a locally built C++17 shared library. On the verified Linux setup, GNU C++ and its system linker are required for the fit and its synthetic tests. The Python dependency lock is empty.
 
-Use the byte-identical S03 report from [the baseline run](#s03-provider-proxy-baselines) as `reference`. The experiment directory must be private and outside Git worktrees and the raw cache. The benchmark and solver outputs are local artifacts.
+Use the byte-identical S03 report from [the baseline run](#s03-provider-proxy-baselines) as `reference`. The experiment directory must be private and outside Git worktrees and the raw cache. The benchmark and solver outputs are local artifacts. The archived S04/S05 experiments pin source bytes as well as data. Replay an existing archive from its exact source checkpoint using the private provenance record. The public tree retains the accepted methods and frozen D-04 evaluator.
 
 ```bash
 s04_dir=$(mktemp -d /tmp/bballbayes-s04.XXXXXX)

@@ -94,7 +94,7 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 
 ## S03.03 — Freeze evaluation protocol
 
-**Completed 2026-12-09 UTC.** The evaluation implementation and approved protocol are in the local commit with subject `S03.03: Freeze evaluation protocol and document publication safeguards`.
+**Completed 2026-12-09 UTC.** The evaluation implementation and owner-approved protocol are recorded in the S03.03 acceptance checkpoint.
 
 **Original requirements.** Record owner-approved metric priorities, baselines, practical improvement margins, coverage minima, calibration criteria, correlated-game uncertainty and release procedure. Address season variation, neutral venues, overtime and early-season cold starts. Disclose prior development experiments, preserve the independent data gate, and hash an executable metric and split configuration before protected evaluation.
 
@@ -190,3 +190,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 ## S05.02 — Independent paired residual benchmark track
 
 **Verified 2026-12-09.** Commit subject `S05.02: Evaluate the paired residual reference and propose a tractable Bayesian pathway`. The owner authorized evaluation of the paired residual probability reference independently of the hierarchical candidate. Three mode-matched earlier banks were fixed before scoring the unchanged 2024 and 2025 cohorts. The locked S04 point pair, strict-mode missing denominator, independent diagnostic, D-04 evaluation, independent qualification and protected holdout were preserved. Verification includes seeded exact-draw replay, parity with the frozen score evaluator, an independent aggregate score audit, 13 S05 tests, nine frozen evaluator tests and all 100 offline regressions. S05.02 still requires a later candidate comparison. The revised Bayesian working model is proposed for owner approval. [Evaluation evidence](docs/S05_RESIDUAL_RESULTS.md) · [Commands](README.md#s05-paired-residual-evaluation) · [Architecture proposal and local study lineage](docs/S05_REVISED_PATHWAY.md)
+
+## GOV-03 — Public synchronization preparation
+
+**Verified 2026-12-09 UTC.** Commit subject `GOV-03: Prepare public source tree and document the history approval gate`. The owner authorized local preparation and private backups. The strategy and owner log are outside version control. The public tree retains technical scope, scientific and institutional independence safeguards, access-rights requirements, and intended-use policy.
+
+**Acceptance evidence.** Two independently restored bundles matched their original refs and reachable commit sets. The private snapshot and document checksums verified, and the existing local Codex permission rules retained the same content digest. Both publishing workspaces use the verified GitHub noreply identity. Checked the reviewed index for known sensitive values, database and artifact staging paths, and internal links. All 100 offline tests passed in a checkout without private documents. The frozen evaluator, metric configuration and model code did not change. Removing an internal link changes the byte-pinned S04 specification for archive verification, so historical replay continues to use the exact archived source tree.
+
+**Exit gate.** The owner reviews the scoped redaction and synchronization proposal. Original history and local refs are preserved. The history rewrite, first synchronization, standing push authority and branch protection changes await approval. [Publication plan](docs/PUBLIC_SYNC_PLAN.md) · [Local verification](README.md#local-verification)

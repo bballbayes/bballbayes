@@ -4,6 +4,8 @@
 
 ## Compute checkpoint
 
+The bounded study is preserved in the S05.01 acceptance record. The study checkpoint descends from the conditional-HMC preflight and precedes the paired residual evaluation. Git object integrity and the study tree were verified against the original development history. [Acceptance records](../completed.md#s05-bounded-computational-study)
+
 The bounded study resolved conditional HMC mixing on four panels by using a fixed diagonal kinetic metric. The full prefix fit and posterior mixture are still unverified. Full replay of the approved hierarchy is outside this authorization. At the base draw count conditional HMC projected 12.3 host-hours per prefix draw, before downstream work. Sparse Laplace missed the league-rate mean tolerance, the measured VI missed correlation tolerances, and marginalization and SMC did not clear the overall fidelity screen. Each attempted to target the existing posterior. Keep these techniques available for research and avoid treating the bounded speed measurements as authorization to adopt them. [Evidence and cost assumptions](S05_COMPUTE_RESULTS.md)
 
 ## Proposed first Bayesian candidate

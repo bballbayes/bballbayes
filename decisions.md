@@ -130,6 +130,12 @@ The owner selected the paired link-scale comparison over the single-family and s
 - **Status.** Enduring owner approval on 2026-12-09 UTC. All development is independently funded, conducted on personal time, and uses personally owned or commercially acquired resources.
 - **Scope and rationale.** The owner prohibited institutional computing allocations, sponsored research resources, institutional proprietary data, and university-funded personnel. Personal equipment and independently acquired commercial resources are permitted within existing rights, access, spending, and session approvals. This supplements GOV-01 and applies to benchmarking as well as implementation, model training, and testing. [Operating instructions](AGENTS.md#development-funding-and-resources)
 
+## GOV-03 — Public history and synchronization controls
+
+- **Status.** The owner authorized local privacy preparation and backups. The history sanitization plan and standing development-branch synchronization rules await owner approval.
+- **Rationale.** Keep public technical requirements and aggregate evidence versioned, retain private owner context under ignored local storage, and review reachable history before its first publication. A clean tip alone leaves its ancestors visible to recipients.
+- **Alternatives.** Publishing a clean snapshot would simplify disclosure control but lose public commit lineage. Sanitizing a quarantined publication clone preserves reviewed history and leaves original recovery evidence private. [Proposed plan and required checks](docs/PUBLIC_SYNC_PLAN.md)
+
 ## ENG-04 — Profile-driven computational engineering
 
 - **Status.** Enduring owner approval on 2026-12-09 UTC. Profile intensive workloads and use available CPU parallelism and GPU acceleration when mathematically appropriate. Preserve CPU-only compatibility, numerical precision, reproducibility, and scientific integrity.

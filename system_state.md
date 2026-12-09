@@ -1,14 +1,13 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** The local S05.02 checkpoint follows the bounded S05 compute study. [Compute evidence](docs/S05_REVISED_PATHWAY.md#compute-checkpoint)
+**Verified 2026-12-09 UTC.** The public synchronization preparation uses a dedicated local branch descended from the S05.02 paired residual checkpoint. Original development history and private documents have verified local backups. Preparation commit subject `GOV-03: Prepare public source tree and document the history approval gate`. [Publication plan](docs/PUBLIC_SYNC_PLAN.md)
 
 | Area | Current state |
 | --- | --- |
-| Implementation | The S04 point controls and compiled float64 hierarchical HMC are retained. The approved paired residual benchmark and independent diagnostic have a private chronological runner. A new closed-form Bayesian component calibration is proposed for owner review. |
-| Deployment | No deployment is recorded. |
-| Verification | Reference scoring covered both full retrospective seasons at all three delays. The paired reference met the applicable retrospective calibration checks. The independent metric audit, 13 S05 tests, nine frozen evaluator tests and all 100 offline tests passed. [Reference evidence](docs/S05_RESIDUAL_RESULTS.md) |
-| Data and holdout | Provider-proxy development only. Banks end with 2023, and 2024–2025 label use is evaluation only. Strict issue evidence remains unavailable. Ending year 2026 remains protected. |
-| Known limitations | Subgroup uncertainty remains visible for overtime and cold starts. Full hierarchical prefix and cutoff mixture convergence is unverified. Independent qualification and fresh qualified evaluation are pending. |
-| Decisions | Keep D-04 frozen. The owner authorized the bounded benchmark, with separate approval required for the revised Bayesian model, approximation adoption or full hierarchical replay. [Decision register](decisions.md) |
+| Implementation | S04 controls, the compiled float64 hierarchical HMC reference, and the paired residual benchmark are retained. The revised Bayesian component calibration awaits owner approval. |
+| Public repository preparation | Public documentation retains technical requirements, intended-use and institutional independence safeguards. Private owner files and local permission rules are ignored. Repository-local Git identity uses the owner's GitHub noreply address. |
+| Verification | The paired reference covered both full retrospective seasons at all three reporting delays. Prospective issue evidence is unavailable. All 100 offline tests passed without private documents. Historical evidence and exact byte-pinned reproduction checkpoints are retained. [Reference evidence](docs/S05_RESIDUAL_RESULTS.md) |
+| Deployment and data | No deployment is recorded. Development evidence uses the provider-proxy profile. Independent qualification and fresh qualified evaluation remain pending. Ending year 2026 remains protected. |
+| Blockers | The current tree is prepared for review. Original ancestors remain reachable and require the approved sanitization and full-history re-audit before publication. Full hierarchical replay still requires authorization. |
 
-**Next action.** Owner review of the low-dimensional joint Gaussian calibration proposal before implementing a Bayesian candidate.
+**Next action.** Owner review of the history sanitization plan and proposed standing synchronization rules.
