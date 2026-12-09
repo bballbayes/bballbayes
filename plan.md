@@ -6,6 +6,13 @@ The owner authorizes one session at a time. Within that session, run tasks seque
 
 S07 or S08 may be advanced before S06 only with separate owner approval. Early prospective captures and synthetic API contracts have distinct dependencies from production forecasts. Later clients may use separate worktrees only if authorized. Keep 2026 outside all development sessions. S06 is the separately authorized holdout procedure.
 
+## Technical roadmap and feasibility
+
+- The pregame MVP requires qualified data, fresh evaluation, secure operations and separate release approval.
+- In-game forecasting and postgame publication require separately approved feasibility work, independent verification, qualified data rights and publication review. Reuse the shared forecasting engine and versioned reports.
+- Coaching decision support requires validated prototypes, data rights, institutional and NCAA compliance review, and explicit authorization for any engagement.
+- Measure API, compute, storage, bandwidth, inference and publication costs before deployment decisions.
+
 ## S02 — Engineering foundation and independent data qualification
 
 **Inputs:** S01 acceptance in `completed.md`, `AGENTS.md`, `docs/DATA_SOURCES.md`, existing reference builder and diagnostics, `docs/PRD.md` D-01/D-02.
@@ -34,21 +41,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ## S03 — Chronological experiment harness and baseline
 
-**Inputs:** S01 normalization, [S03.01 development feature interface](completed.md#s0301--dataset-and-feature-interfaces), [S03.02 provider-proxy baselines](completed.md#s0302--backtest-runner-and-simple-baselines), [DATA-03](decisions.md#data-03--exploratory-model-development-profiles), D-03/D-04, and the eventual `docs/VALIDATION_SPEC.md`.
-
-**Owner gate:** the exploratory folds, cohort, baselines and metrics are approved. S03.03 requires a separate decision on comparison thresholds, uncertainty and the frozen evaluation protocol. The 2025–26 holdout remains reserved.
-
-### S03.03 — Freeze evaluation protocol
-
-**Status.** At the methodological decision gate. The exploratory baseline run is recorded and remains provider-proxy evidence only.
-
-**Dependencies.** S03.02 and owner approval of D-04.
-
-**Requirements.** Produce `docs/VALIDATION_SPEC.md` with predeclared metric priorities, baselines, practical improvement margins, coverage minima, calibration criteria, uncertainty method and release procedure. Document treatment of correlated games (e.g., approved block resampling), season variation, neutral venues, overtime and early-season cold starts. Avoid selecting thresholds after seeing final evaluation results.
-
-**Acceptance checks.** Owner approves D-04 before opening any final holdout. Validation experiments already performed must be disclosed as development evidence. Save executable metric and split config and hash it.
-
-**Exit gate:** reproducible baselines and an approved evaluation framework. Exploratory empirical work requires the S03 methodology approvals. Production release requires independent qualification and the unchanged holdout gate.
+**Exit gate reached.** [S03.01 features](completed.md#s0301--dataset-and-feature-interfaces), [S03.02 baselines](completed.md#s0302--backtest-runner-and-simple-baselines) and [S03.03 evaluation protocol](completed.md#s0303--freeze-evaluation-protocol) are verified locally. Production release requires independent qualification, fresh evaluation on qualified data, and the unchanged holdout gate. S04 requires separate authorization and the model design decision below.
 
 ## S04 — Opponent-adjusted ratings and pregame point predictions
 
@@ -122,7 +115,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Dependencies.** S02–S05 and approved D-01 through D-04.
 
-**Requirements.** Review leakage, reproduce training and development metrics, record immutable candidate version, data partition, prediction policies, baseline and release thresholds. Define whether chronological online updates/refits within the holdout are permitted; if so, automate them using only earlier eligible observations and frozen rules. Prefer a separate holdout runner/access scope controlled by the owner.
+**Requirements.** Review leakage, reproduce training and development metrics, and verify the [D-04 freeze](docs/VALIDATION_SPEC.md#freeze-and-one-shot-holdout), including model specification, fitted parameters, data and reference manifests, evaluation code, metrics, thresholds and seeds. Define whether chronological online updates/refits within the holdout are permitted. If approved, use earlier eligible observations and frozen rules. Prefer a separate holdout runner/access scope controlled by the owner.
 
 **Acceptance checks.** Owner signs off on exact version, protocol and one-shot execution authority; test holdout guard and evaluation runner on synthetic data. Freeze thresholds before unblinding.
 
@@ -184,7 +177,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Dependencies.** S03 and S05 interfaces, or an owner-approved synthetic adapter contract, and D-05/D-06.
 
-**Requirements.** Document components, data flow, trust boundaries and threat model, model versioning, publication controls, API routes, error/status schemas and compatibility. Define what data may be displayed under provider terms. Future entitlements interface only; no billing or unnecessary user data collection.
+**Requirements.** Document components, data flow, trust boundaries and threat model, model versioning, publication controls, API routes, error/status schemas and compatibility. Define what data may be displayed under provider terms. Design a shared access-rights interface for pregame and prospective live forecasts. Instrument API, compute, storage, bandwidth, inference and content-generation costs. Keep billing outside this work package.
 
 **Acceptance checks.** Owner approves architecture and public/private boundary; example contracts include unavailable forecasts and uncertainty, timezone semantics, data/model version and generation/cutoff times. No raw-feed endpoint.
 
@@ -302,4 +295,12 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Acceptance checks.** Known-answer posterior/update tests, no future events, plausible final-state behavior, reproducible calibration and accuracy metrics by game time, score state and event coverage. No production use until independent prospective live validation and separate release approval.
 
-**Exit gate:** research prototype and recommendation for a separately approved live-product plan. No live wagering execution or automated betting is included in this roadmap.
+**Exit gate:** research prototype and recommendation for a separately approved Live beta on the shared pregame website, apps, backend and access-rights interface. Public gambling facilitation is prohibited across the roadmap.
+
+## S13 — Postmortem publication (future, separate authorization)
+
+Plan one validated structured report per eligible game and preserve it in a versioned archive. Link pregame and live forecasts as issued to outcomes, calibration, pace, efficiency, player and lineup performance, expected shot value, substitution effectiveness and appropriately qualified counterfactuals. Review data rights and publication QA before any automated publication. Track generation and media delivery costs.
+
+## S14 — Courtside research (future, separate authorization)
+
+Assess rights, secure data access and feasibility for player and lineup inference, possession simulation, coaching counterfactuals and stochastic optimization. Define scientific success and failure criteria before evaluating decision support. Institutional engagement requires validated outputs, independent development safeguards, institutional and NCAA compliance review, and explicit approval.

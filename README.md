@@ -7,7 +7,7 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 ## Planned Scope
 
 - **Initial focus** — Pregame predictions for NCAA Division I men's basketball.
-- **Future direction** — Live-game Bayesian forecasting.
+- **Architecture** — One versioned engine for pregame forecasts, with separately evaluated extensions. [Technical roadmap](plan.md#technical-roadmap-and-feasibility)
 
 ## Development workflow
 
@@ -143,6 +143,26 @@ python3 tools/check.py
 ```
 
 The primary metric is paired team-score MAE in points per team. The report also contains score, margin and total errors, common scored subsets, and coverage against the fixed forecast target cohort. [Approved method](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302) · [Aggregate benchmark evidence](completed.md#s0302--backtest-runner-and-simple-baselines)
+
+## S03 evaluation protocol
+
+The offline evaluator expects a pinned private development cohort and forecast input. It rejects protected seasons and writes a private report. For probabilistic inputs, add `--reliability-svg "$private_eval_dir/reliability.svg"` to export a calibration diagram.
+
+```bash
+python3 scripts/evaluate_development.py score \
+    --cohort "$private_eval_dir/cohort.json" --input "$private_eval_dir/forecasts.json" \
+    --output "$private_eval_dir/evaluation.json"
+python3 scripts/evaluate_development.py freeze \
+    --model-spec "$private_eval_dir/model-spec.json" --parameters "$private_eval_dir/parameters.json" \
+    --training-manifest "$private_eval_dir/training-manifest.json" \
+    --references "$private_eval_dir/references.json" --model-seeds "$private_eval_dir/seeds.json" \
+    --output "$private_eval_dir/freeze.json"
+sha256sum docs/validation_config.json
+python3 -m unittest discover -s tests -p test_evaluate_development.py -v
+python3 tools/check.py
+```
+
+The freeze command prepares reproducibility hashes for review. The approved holdout procedure remains separately gated. [Evaluation specification and input formats](docs/VALIDATION_SPEC.md)
 
 ## Copyright and Source Code
 

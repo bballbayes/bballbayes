@@ -27,13 +27,26 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 | ID and status | Required decision, alternatives, and evidence |
 | --- | --- |
 | D-03 — Open for production | S03.02's exploratory point baselines have approved input and scoring rules. Production point and probability formulations, final inputs, interval levels and tolerances remain open. |
-| D-04 — Partially approved | The S03.02 folds, provider-proxy cohort, point metrics, common evaluation population and delay sensitivity are approved. Practical improvement margins, release coverage and calibration criteria, uncertainty for correlated games, and the frozen holdout procedure remain open. |
+| D-04 — Evaluation protocol approved | The approved S03.03 gates cover improvement, paired uncertainty, seasonal coverage, and applicable probabilistic calibration and reference comparisons. S06 still requires a qualified candidate, a verified freeze, a designated release evidence mode, and separate holdout authorization. |
 | D-05 — Open | Approve roles and domains for the website and app surfaces, identity and entitlement policy, platform/browser coverage, and accessibility targets. Shared client contracts and framework candidates remain proposals. |
 | D-06 — Open | Approve load, response-time and availability targets, hosting and distribution, and operating cost limits. Local rehearsal and hosted operation have separate approvals. The D-02 provider quota is already approved within its own scope. |
 
 **D-03 and D-04 exploratory approval, 2026-12-09.** The owner approved expanding folds through ending years 2023 and 2024, validating on 2024 and 2025 respectively. The initial cohort requires both teams on the relevant CBBD season list, with division and countability unknown. Cold starts use fold-training priors. The rolling baseline averages team pace estimates, uses cumulative scoring and defensive rates per possession, and blends each offense with its opponent's defense equally. The symmetric venue margin is fitted on known non-neutral training games, removed from historical scoring inputs, and restored at prediction only for known non-neutral games. Unknown venues use zero and carry a quality flag. Scores include overtime. Rolling updates admit only cutoff-eligible observations. The owner approved paired score MAE, component errors, coverage and common-set reporting, and the separate 12-, 24- and 48-hour sensitivity runs. Win probabilities and explicit overtime probability modeling are deferred. The selected method avoids fitting an extra home model or learning cold-start values from validation outcomes. This supersedes the pending S03.02 methodology proposal. [Approved methodology](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302)
 
-Final production approval is pending for D-03 through D-06. [PRD decisions](docs/PRD.md#open-decisions)
+**D-04 protocol approval, 2026-12-09.** The owner approved paired score MAE as primary, margin and total MAE/RMSE/bias as secondary, a 2% pooled relative gain with no season deterioration, and a positive lower 95% paired bootstrap bound. Use 10,000 draws at 14 days with 7- and 28-day sensitivities. Require 99.5% coverage per season and report the common subset and missing forecasts. Applicable probabilistic models must match or improve on the frozen reference for Brier score and log loss, report CRPS and calibration, and meet ECE ≤0.03 and central 80%/95% interval tolerances of 3/2 percentage points. Calendar blocks were selected to retain short-term game dependence and season boundaries. The specification records remaining repeated-team limitations and the one-shot freeze and access procedure. This closes the S03.03 methodology gate and preserves separate qualification and S06 authorization. [Approved protocol and reproducible configuration](docs/VALIDATION_SPEC.md)
+
+Final production approval remains pending. [PRD decisions](docs/PRD.md#open-decisions)
+
+## D-07 — Shared forecasting and publication architecture
+
+- **Approval.** The approved technical path uses one shared statistical engine for pregame forecasts and future in-game updates. Preserve one versioned, validated report per eligible completed game and reuse its factual outputs across publication surfaces.
+- **Rationale and boundaries.** Keep deterministic baselines and require chronological out-of-sample evidence before increasing complexity or selecting models adaptively. New forecast modes, data use and release require their respective approvals. [Technical roadmap](plan.md#technical-roadmap-and-feasibility)
+
+## D-08 — Intended use and publication safeguards
+
+- **Approval.** BBallBayes serves sports analytics, forecasting, statistical journalism and coaching decision support. Public products prohibit gambling promotion or facilitation, including wagering recommendations, staking strategies, wagering alerts, sportsbook affiliations and gambling-profit claims.
+- **Methodology.** External market-implied probabilities may be used solely as statistical benchmarks after licensing, legal and compliance review. Generate numeric forecasts in the validated statistical engine. Require traceable facts, uncertainty, and causal limitations in publication.
+- **Compliance.** Institutional engagement requires explicit approval and institutional and NCAA compliance review. Development remains independently funded and uses separately authorized data and resources. [Operating rules](AGENTS.md)
 
 ## DATA-01 — Provisional historical possession standard
 

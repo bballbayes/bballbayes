@@ -34,6 +34,12 @@ Stop at the approved session's exit gate. A later session requires separate owne
 - Preserve raw revisions, cutoff evidence, and immutable issued forecasts. Reject look-ahead bias and target leakage. Keep reconstructed retrospective availability separate from strictly verified point-in-time evidence. Use chronological splits and out-of-sample validation. Record source versions, assumptions, time windows, metrics, and seeds where applicable.
 - Development is limited to ending years 2017–2025. Protect the 2025–26 holdout (ending year 2026) until a separately approved, frozen evaluation. Never infer verified Division I membership from CBBD directory presence or fabricate missing statistics.
 - Model possessions separately from scoring efficiency. Do not use LLM outputs as production predictions.
+- Keep frozen deterministic comparators and require chronological out-of-sample evidence before increasing model complexity, using adaptive ensembles, or selecting models by team. Preserve paired predictions, coverage, uncertainty and calibration evidence under the approved validation protocol.
+- Freeze candidate specifications, parameters, input manifests, evaluation code, metrics, thresholds and seeds before separately authorized holdout evaluation. A failed holdout cannot be used for iterative tuning. Production release requires independent data qualification and fresh evaluation on qualified data.
+- Keep public products focused on sports analytics, forecasting, statistical journalism and coaching support. Prohibit gambling recommendations, staking strategies, wagering-specific alerts, sportsbook affiliations, gambling-profit claims, and features that promote or facilitate wagering. Use external market-implied probabilities solely as statistical benchmarks after licensing, legal and compliance review.
+- Generate public numbers from validated statistical outputs. Generative AI may explain those outputs. Require published factual claims and figures to be verified and traceable to approved sources and a versioned structured report. Preserve as-issued forecasts, public corrections and causal limitations on counterfactual claims.
+
+See the [validation protocol](docs/VALIDATION_SPEC.md) and [intended-use safeguards](decisions.md#d-08--intended-use-and-publication-safeguards) for public approval and scope boundaries.
 
 ## Engineering conventions
 

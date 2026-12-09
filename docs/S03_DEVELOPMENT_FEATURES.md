@@ -32,4 +32,4 @@ For each distinct set of captures visible by a cutoff, the runner reuses S01's v
 
 The report contains the source capture IDs and hashes, fit cutoffs and priors, per-target label and schedule lineage, forecast and error summaries, and cohort exclusions. Exact capture versions establish strict availability. Historical first-capture versions and delayed eligibility estimates are retrospective reconstructions. Both report types carry the provider-proxy profile and are ineligible for release.
 
-S03.03 still requires owner approval of the practical improvement margins, coverage and calibration criteria, correlated-game uncertainty method, and frozen holdout procedure. The 2025–26 partition remains reserved.
+The [owner-approved S03.03 protocol](VALIDATION_SPEC.md) governs the practical improvement margins, calibration, correlated-game uncertainty and holdout freeze. The 2025–26 partition remains reserved.

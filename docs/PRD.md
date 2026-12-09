@@ -8,6 +8,8 @@
 
 BBallBayes will provide explainable, statistically rigorous basketball analytics and probabilistic forecasting. The MVP covers pregame forecasts for NCAA Division I men's basketball. It includes a public website, a web application, and native iOS and Android applications. All four clients will use one shared prediction engine.
 
+The MVP is pregame forecasting. The [technical roadmap](../plan.md#technical-roadmap-and-feasibility) describes separately gated research extensions. The [intended-use safeguards](../decisions.md#d-08--intended-use-and-publication-safeguards) apply across all products.
+
 Each requirement below has an acceptance check. References to open decisions (`D-xx`) identify values or policies that must be agreed and recorded before the affected acceptance check can pass.
 
 ## Functional Requirements
@@ -53,10 +55,10 @@ Each requirement below has an acceptance check. References to open decisions (`D
 | D-01 | CBBD is provisionally approved as the primary provider. Per-season qualification thresholds are approved. Independent coverage, rights and remediation remain open. The bounded provider-proxy profile can support exploratory development under S03. Production release requires independent qualification. [Decision record](../decisions.md#d-01--data-source-and-independent-qualification) | FR-01, FR-02, FR-05, NFR-05 |
 | D-02 | Approved policy limits MVP publication to verified Division I vs. Division I and sets forecast timing, retrospective completion proxy, refresh budget, and schedule and correction handling. Membership and countability verification are pending. Countable mixed-division games are candidates for a development training comparison before any production use. [Approved policy and remaining work](GAME_ELIGIBILITY.md) | FR-01, FR-03, FR-05, NFR-01 |
 | D-03 | Choose the forecast model and public probability outputs, interval levels, and numerical tolerances. | FR-02, FR-04, NFR-02 |
-| D-04 | Exploratory folds, baselines and point metrics are approved. Set the frozen release protocol, practical improvement margins, error and calibration criteria, reproducibility tolerance, and uncertainty method. Specify which evaluation mode supplies each piece of release evidence before evaluating the held-out period. | FR-04, FR-05 |
+| D-04 | The validation protocol and statistical gates are owner-approved. Before a separately authorized holdout run, freeze the qualified candidate and designate which mode supplies each piece of release evidence. [Validation protocol](VALIDATION_SPEC.md) | FR-04, FR-05 |
 | D-05 | Define each surface's role, domain mapping, sign-in policy, supported browsers and OS versions, and accessibility target. | FR-06, FR-07, NFR-06 |
 | D-06 | Set the load profile, response-time and availability targets, and hosting and distribution plans. | FR-06, NFR-06 |
 
 ## MVP Release Gate
 
-Pass each functional and nonfunctional acceptance check and record the evidence by requirement ID. Resolve the decisions that affect release and document known limitations. Obtain explicit authorization before deployment or paid-service provisioning.
+Pass each functional and nonfunctional acceptance check and record the evidence by requirement ID. Independent data qualification and fresh evaluation on qualified data are mandatory. Resolve the decisions that affect release and document known limitations. Obtain explicit authorization before deployment or paid-service provisioning.

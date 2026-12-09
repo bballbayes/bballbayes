@@ -91,3 +91,19 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2024 | 5,726 | 9.343 | 8.471 | 8.482 | 8.493 |
 | 2025 | 5,764 | 9.396 | 8.473 | 8.482 | 8.494 |
+
+## S03.03 — Freeze evaluation protocol
+
+**Completed 2026-12-09 UTC.** The evaluation implementation and approved protocol are in the local commit with subject `S03.03: Freeze evaluation protocol and document publication safeguards`.
+
+**Original requirements.** Record owner-approved metric priorities, baselines, practical improvement margins, coverage minima, calibration criteria, correlated-game uncertainty and release procedure. Address season variation, neutral venues, overtime and early-season cold starts. Disclose prior development experiments, preserve the independent data gate, and hash an executable metric and split configuration before protected evaluation.
+
+**Acceptance evidence.**
+
+- The owner explicitly approved D-04. [Validation specification](docs/VALIDATION_SPEC.md) records the same-target comparison, coverage and promotion criteria, paired seasonal blocks and sensitivity, calibration, reproducibility, and one-shot holdout procedure. `sha256sum docs/validation_config.json` returned `2ae0ab81ee56e7a18c10888864a947e50b4443feb85f1b48c212887e4763356c`.
+- The evaluator scores private development artifacts against a separately hashed cohort, counts omitted forecasts, compares applicable frozen references, calculates the point and probabilistic gates, and exports a reliability diagram. The freeze command hashes the model specification, parameters, fold-training manifest, references, seeds, evaluator, timing code and metric configuration. Neither command can authorize holdout access. No candidate or holdout freeze for S06 was executed.
+- `python3 -m unittest discover -s tests -p test_evaluate_development.py -v` passed nine tests. Cases cover deterministic 10,000-draw bootstrap results, pooled improvement with an interval spanning zero, a deteriorating season, omitted forecasts, strongest-reference selection, known Brier/log loss/CRPS and interval calibration, protected partition rejection, strict evidence, freeze hashes and deterministic private reports. `python3 tools/check.py` passed all 76 offline tests.
+- The pinned S03.02 provider-proxy report was replayed with a copy of the rolling forecast as a control. The evaluator retained all 11,490 cohort targets in each timing mode, selected rolling as the strongest applicable reference at all three retrospective delays, and returned zero relative improvement and a [0, 0] interval for each bootstrap sensitivity. An independent fold-weighted recalculation matched pooled rolling MAE. Strict mode still had zero forecasts and no applicable reference. No control passed promotion and no new model was fitted.
+- D-07 and D-08 record the shared technical architecture and intended-use safeguards. Data qualification, licensing, scientific verification and separate deployment approval govern the technical roadmap. [Operating instructions](AGENTS.md) · [Technical roadmap](plan.md#technical-roadmap-and-feasibility)
+
+**S03 exit gate.** Confirmed reproducible baselines and approved executable development validation. No 2025–26 holdout access, provider requests, product launch, or post-MVP implementation occurred. S04 design and execution require separate owner authorization. S02 independent qualification, fresh qualified evaluation and explicit release authorization remain mandatory.

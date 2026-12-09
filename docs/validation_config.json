@@ -1,0 +1,20 @@
+{
+  "schema": "bballbayes-validation-v1",
+  "folds": [
+    {"train_start": 2017, "train_end": 2023, "validation_season": 2024},
+    {"train_start": 2017, "train_end": 2024, "validation_season": 2025}
+  ],
+  "primary_metric": "paired_team_score_mae",
+  "secondary_metrics": ["margin_mae", "margin_rmse", "margin_bias", "total_mae", "total_rmse", "total_bias"],
+  "minimum_relative_improvement": 0.02,
+  "minimum_season_coverage": 0.995,
+  "bootstrap": {"replicates": 10000, "confidence_level": 0.95, "block_days": 14, "sensitivity_days": [7, 28], "seed": 20261209},
+  "retrospective_delay_hours": [12, 24, 48],
+  "primary_retrospective_delay_hours": 24,
+  "probabilistic": {
+    "reliability_bin_edges": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+    "maximum_ece": 0.03,
+    "interval_coverage_tolerance": {"0.80": 0.03, "0.95": 0.02}
+  },
+  "protected_ending_year": 2026
+}
