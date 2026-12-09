@@ -1,6 +1,6 @@
 # S04 mathematical design proposal
 
-**2026-12-09 UTC · D-03 · Awaiting owner approval.** Approve a bounded comparison of regularized additive and multiplicative point models with opponent-adjusted team ratings. Use a global home-court effect for the initial comparison and retain the frozen S03 references. Team-specific effects and model selection by team are separate hypotheses with higher evidence requirements. This document proposes methods and acceptance checks. Empirical estimates and performance claims are pending. [S04 plan](../plan.md#s04--opponent-adjusted-ratings-and-pregame-point-predictions) · [PRD](PRD.md)
+**2026-12-09 UTC · D-03 · Owner-approved S04 design.** Compare regularized additive and multiplicative point models with opponent-adjusted team ratings. Use global home-court effects and retain the frozen S03 references. Team-specific effects and model selection by team are separate hypotheses with higher evidence requirements. Empirical estimates and performance claims are pending. [S04 plan](../plan.md#s04--opponent-adjusted-ratings-and-pregame-point-predictions) · [PRD](PRD.md)
 
 ## 1. Target, observations and data boundary
 
@@ -103,6 +103,8 @@ Use two frozen **outer** folds, training ending years 2017–2023 and 2017–202
 
 Run the same availability replay for inner and outer predictions. Verify target occurrence and use the 60-minute cutoff, existing reporting and revision policies, and only cutoff-eligible previous games. In-season data updates estimate only the declared team states. Keep each game's finalized label in the separate outcome artifact until scoring, even when an eligible version of that game later contributes to another forecast's history. Preserve the July 1 training split and as-of lineage for every label or row used to fit priors. Compute inner tuning only at 24 hours. Refit each other mode's permitted training anchors and states using the locked recipe and report its result separately. Verified mode with zero coverage provides an availability finding. Never substitute retrospective predictions for verified evidence. The DATA-01 possession coefficient and S03 baseline results have prior development exposure. Document that exposure and any deviations from this proposal before running the outer comparison. [Feature and revision rules](S03_DEVELOPMENT_FEATURES.md)
 
+The 2024 and 2025 ending years are outer **development** folds. Both were used to compare possession estimators against CBBD's reported values, as well as for the S03 chronological baseline runs and the S03.03 evaluator control replay. S04 omits their validation errors from recipe selection, but prior development exposure limits the independence of their results. Ending year 2026 remains reserved for separately authorized evaluation. [Possession study](POSSESSION_ESTIMATION.md) · [S03 execution record](../completed.md#s0302--backtest-runner-and-simple-baselines)
+
 ## 7. Evaluation and acceptance
 
 Use the existing frozen evaluator and unchanged D-04 configuration. Pin each timing mode's target cohort, label and version evidence and the original S03 naive and rolling forecasts independently of candidate predictions. On the S03 proxy snapshot, the denominator is 11,490 targets across the two outer years per mode. A qualified comparison needs its own independently pinned cohort and frozen reference reruns using the same reference recipes on that cohort. Compute reference applicability and choose the lowest common-set pooled MAE among references meeting 99.5% seasonal coverage, with frozen ID tie-breaking. In the existing retrospective run that reference was rolling. At 24 hours, recorded rolling MAE rounded to 8.482 points per team in each season, compared with naive MAE of 9.343 in 2024 and 9.396 in 2025. Use the pinned forecast pairs at full precision for the decision. In strict mode the existing cache yielded zero scored forecasts. [S03 benchmark evidence](../completed.md#s0302--backtest-runner-and-simple-baselines) · [D-04 point promotion](VALIDATION_SPEC.md#point-forecast-promotion)
@@ -123,11 +125,11 @@ Use the existing frozen evaluator and unchanged D-04 configuration. Pin each tim
 
 ## 9. Owner approval
 
-Approve or revise the following before S04.01 implementation or empirical fitting.
+The owner approved the following decisions as written in `5841673` on 2026-12-09. The decision register records the additional execution requirements. [Decision register](../decisions.md#d-03-through-d-06--open-design-and-release-decisions)
 
 1. Full-game expected-score estimand with possession and efficiency components, implicit treatment of overtime, and the stated mean-product approximation.
 2. Initial A/M candidate family, fixed league anchors, centering and rank diagnostics, matched loss, positivity constraints, and numerical checks.
-3. Global symmetric venue effects on each link scale, including approval of M's total behavior, or the symmetric point-shift alternative. Keep team-specific venue effects deferred.
+3. Global symmetric venue effects on each link scale, including M's ability to change the expected total. Team-specific venue effects remain deferred.
 4. Recency and offseason carryover policy, partial pooling, cold starts, predeclared tuning grid and outer selection rules.
 5. Permitted synthetic and provider-proxy development inputs and the deferred qualified mixed-division comparison. Keep D-01/D-02 requirements and the 2025–26 holdout intact.
 

@@ -39,6 +39,16 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 Final production approval remains pending. [PRD decisions](docs/PRD.md#open-decisions)
 
+**D-03 S04 design approval, 2026-12-09.** The owner approved all five decisions in Section 9 at `5841673`. This supersedes the pending approval status above and authorizes S04 and local commits. The final point-model choice and the probability design remain open.
+
+1. Target full-game expected scores, including overtime, through separate possession and efficiency components. Treat their product as an approximation to the conditional score mean and quantify pace–efficiency residual covariance and resulting score and total bias.
+2. Compare the additive and multiplicative families with fixed fold anchors, centered team strengths, rank diagnostics, the matched convex quasi-loss, the additive positivity constraints, and the declared numerical tolerances. Diagnose anchor drift and aggregate bias without fitting corrective parameters.
+3. Use global symmetric venue effects on each family's link scale. The additive venue shift preserves the matchup total. Reciprocal multiplicative shifts may change it. Team-specific effects remain deferred.
+4. Use the specified recency, carryover, partial pooling, and cold starts. Benchmark solver and replay before the full 54-configuration grid and preserve its search space and numerical tolerances. Lock the winner and other-link challenger before outer scoring, retain all chronological candidate forecasts privately, and report pace, offensive and defensive efficiency, margin and total. Disclose prior development exposure to 2024 and 2025.
+5. Use pinned 2017–2025 synthetic and provider-proxy inputs for exploration. Defer the qualified mixed-division comparison pending independent membership and countability evidence. Independent qualification, the frozen D-04 rules, and the separate 2025–26 holdout gate still apply.
+
+The owner selected the paired link-scale comparison over the single-family and symmetric point-shift alternatives described in the design. [Approved Section 9](docs/MODEL_SPEC.md#9-owner-approval) · [Frozen evaluation protocol](docs/VALIDATION_SPEC.md)
+
 ## D-07 — Shared forecasting and publication architecture
 
 - **Approval.** The approved technical path uses one shared statistical engine for pregame forecasts and future in-game updates. Preserve one versioned, validated report per eligible completed game and reuse its factual outputs across publication surfaces.
@@ -67,6 +77,7 @@ Final production approval remains pending. [PRD decisions](docs/PRD.md#open-deci
 - **Approval.** On 2026-12-09 the owner approved synthetic development and exploratory use of pinned 2017–2025 CBBD provider-proxy data under the S02 pathway. This supersedes the earlier proposed status under D-01 and removes the qualified S02 interface dependency for exploratory S03 engineering. Empirical split, cohort, baselines and metrics still require S03 approval.
 - **Rationale.** The alternatives were waiting for independent qualification before all S03 work or allowing development with explicit synthetic and provider-proxy profiles. The approved profiles let chronological plumbing be tested while keeping division and countability unknown in provider-proxy runs.
 - **Release boundary.** Exploratory outputs have no release eligibility. Production requires independent qualification, an approved and frozen evaluation protocol, fresh qualified training and evaluation, and separate holdout authorization. Kaggle stays separate from model fitting. [Approved pathway](docs/S02_QUALIFICATION.md#proposed-development-only-s03-pathway) · [Feature interface](docs/S03_DEVELOPMENT_FEATURES.md)
+- **S04 extension, 2026-12-09.** The owner approved the same pinned synthetic and 2017–2025 provider-proxy inputs for S04 exploration, preserving the release boundary and protected partition. [S04 approval](#d-03-through-d-06--open-design-and-release-decisions)
 
 ## ENG-01 — Private normalized bundles
 
