@@ -34,21 +34,13 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ## S03 — Chronological experiment harness and baseline
 
-**Inputs:** S01 normalization, [S03.01 development feature interface](completed.md#s0301--dataset-and-feature-interfaces), [DATA-03](decisions.md#data-03--exploratory-model-development-profiles), D-03/D-04, and the eventual `docs/VALIDATION_SPEC.md`.
+**Inputs:** S01 normalization, [S03.01 development feature interface](completed.md#s0301--dataset-and-feature-interfaces), [S03.02 provider-proxy baselines](completed.md#s0302--backtest-runner-and-simple-baselines), [DATA-03](decisions.md#data-03--exploratory-model-development-profiles), D-03/D-04, and the eventual `docs/VALIDATION_SPEC.md`.
 
-**Owner gate:** approve experimental split, baseline definitions, metric formulas, evaluation populations, comparison thresholds, and holdout procedure before empirical experiments. Development engineering may use the approved profiles before the empirical gate. Proposed: initial training 2017–2023 and expanding chronological validation in 2024–2025. A validation season can enter later training only after eligible completion under the frozen protocol. The 2025–26 holdout remains reserved.
-
-### S03.02 — Backtest runner and simple baselines
-
-**Dependencies.** S03.01 and approved baseline and metric definitions.
-
-**Status.** Awaiting approval of exploratory cohorts, folds, baseline definitions, missing-history and venue treatment, and metrics. [Decision proposal](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302)
-
-**Requirements.** Implement naive league/home-advantage and rolling team-stat baselines, scoring paired home/away predictions and derived margin/total. Provide standardized fold outputs, metrics, sample sizes and error distributions. Add a simple win-probability baseline if required by approved spec.
-
-**Acceptance checks.** Known-answer metrics and cutoff tests; all methods evaluated on identical eligible targets or explicitly documented coverage differences; missing forecasts count in coverage; repeated run with same inputs yields same results. No verified claims for proxy data.
+**Owner gate:** the exploratory folds, cohort, baselines and metrics are approved. S03.03 requires a separate decision on comparison thresholds, uncertainty and the frozen evaluation protocol. The 2025–26 holdout remains reserved.
 
 ### S03.03 — Freeze evaluation protocol
+
+**Status.** At the methodological decision gate. The exploratory baseline run is recorded and remains provider-proxy evidence only.
 
 **Dependencies.** S03.02 and owner approval of D-04.
 

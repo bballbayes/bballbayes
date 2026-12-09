@@ -126,6 +126,24 @@ python3 -m unittest discover -s tests -p test_build_development_features.py -v
 
 Set `normalized_bundle` to the path printed by the normalizer. Select `--mode verified` on both commands for strict cutoff evidence, or use the same alternate retrospective delay on both. The output contains histories, scope and lineage, with outcomes read separately for fitting or scoring. [Development interface](docs/S03_DEVELOPMENT_FEATURES.md)
 
+## S03 provider-proxy baselines
+
+Run the two approved chronological folds from the existing read-only CBBD cache. Use a fresh private output file outside Git. The runner reads only ending years 2017–2025, emits three retrospective delay runs and a separate strict run, and keeps fixture-level output private.
+
+```bash
+baseline_dir=$(mktemp -d /tmp/bballbayes-baselines.XXXXXX)
+env -u CBBD_API_KEY PYTHONHASHSEED=1 python3 scripts/run_development_baselines.py \
+    --output "$baseline_dir/run-1.json"
+env -u CBBD_API_KEY PYTHONHASHSEED=19 python3 scripts/run_development_baselines.py \
+    --output "$baseline_dir/run-2.json"
+cmp "$baseline_dir/run-1.json" "$baseline_dir/run-2.json"
+sha256sum "$baseline_dir/run-1.json"
+python3 -m unittest discover -s tests -p test_development_baselines.py -v
+python3 tools/check.py
+```
+
+The primary metric is paired team-score MAE in points per team. The report also contains score, margin and total errors, common scored subsets, and coverage against the fixed forecast target cohort. [Approved method](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302) · [Aggregate benchmark evidence](completed.md#s0302--backtest-runner-and-simple-baselines)
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.

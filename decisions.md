@@ -26,12 +26,14 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 | ID and status | Required decision, alternatives, and evidence |
 | --- | --- |
-| D-03 — Open | Choose required model inputs, point and probability formulations, cold-start and overtime semantics, interval levels, and tolerances. Candidate directions include regularized separate pace/efficiency models and calibrated empirical or hierarchical predictive distributions. The possession study validates a normalization coefficient against CBBD. It supplies no release-model approval. |
-| D-04 — Open | Approve baselines, chronological folds, common target population, metrics, uncertainty, coverage and calibration thresholds, and frozen holdout procedure. Keep retrospective and strictly verified prospective evidence separate. The documented estimator-study split is development evidence. |
+| D-03 — Open for production | S03.02's exploratory point baselines have approved input and scoring rules. Production point and probability formulations, final inputs, interval levels and tolerances remain open. |
+| D-04 — Partially approved | The S03.02 folds, provider-proxy cohort, point metrics, common evaluation population and delay sensitivity are approved. Practical improvement margins, release coverage and calibration criteria, uncertainty for correlated games, and the frozen holdout procedure remain open. |
 | D-05 — Open | Approve roles and domains for the website and app surfaces, identity and entitlement policy, platform/browser coverage, and accessibility targets. Shared client contracts and framework candidates remain proposals. |
 | D-06 — Open | Approve load, response-time and availability targets, hosting and distribution, and operating cost limits. Local rehearsal and hosted operation have separate approvals. The D-02 provider quota is already approved within its own scope. |
 
-No supersession or final owner approval is recorded for D-03 through D-06. [PRD decisions](docs/PRD.md#open-decisions)
+**D-03 and D-04 exploratory approval, 2026-12-09.** The owner approved expanding folds through ending years 2023 and 2024, validating on 2024 and 2025 respectively. The initial cohort requires both teams on the relevant CBBD season list, with division and countability unknown. Cold starts use fold-training priors. The rolling baseline averages team pace estimates, uses cumulative scoring and defensive rates per possession, and blends each offense with its opponent's defense equally. The symmetric venue margin is fitted on known non-neutral training games, removed from historical scoring inputs, and restored at prediction only for known non-neutral games. Unknown venues use zero and carry a quality flag. Scores include overtime. Rolling updates admit only cutoff-eligible observations. The owner approved paired score MAE, component errors, coverage and common-set reporting, and the separate 12-, 24- and 48-hour sensitivity runs. Win probabilities and explicit overtime probability modeling are deferred. The selected method avoids fitting an extra home model or learning cold-start values from validation outcomes. This supersedes the pending S03.02 methodology proposal. [Approved methodology](docs/S03_DEVELOPMENT_FEATURES.md#methodological-decisions-for-s0302)
+
+Final production approval is pending for D-03 through D-06. [PRD decisions](docs/PRD.md#open-decisions)
 
 ## DATA-01 — Provisional historical possession standard
 
