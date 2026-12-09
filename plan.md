@@ -67,7 +67,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.02 — Calibration and model comparison
 
-**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The candidate comparison remains queued. The component calibration specification awaits owner mathematical review. [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
+**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The frozen component calibration comparison finished in S05.05. The hierarchical candidate remains gated by full posterior verification. [Outer evidence](docs/S05_OUTER_EVALUATION_RESULTS.md) [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
 
 **Dependencies.** The candidate comparison requires an approved predictive distribution and chronological calibration protocol. The owner separately authorized the paired residual benchmark track under the existing D-03 design and frozen D-04 protocol.
 
@@ -77,15 +77,9 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### Candidate recommendation after the S05.03 owner gate
 
-**Status.** S05.04 implemented and verified the approved component calibration through the 2023 preflight. The outer comparison requires subsequent owner authorization. [S05.04 record](completed.md#s0504--bayesian-component-calibration-implementation-and-preflight) [Specification](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [S05.03 record](completed.md#s0503--revised-bayesian-component-calibration-specification)
+**Status.** S05.05 completed the frozen outer evaluation and model card. The recommendation is redesign and archival retention of this candidate as a research comparison. [Completion record](completed.md#s0505--frozen-outer-development-evaluation) · [Model card](docs/S05_COMPONENT_MODEL_CARD.md)
 
-**Dependencies.** Owner mathematical approval, a verified candidate implementation, and the S05.02 candidate comparison.
-
-**Requirements.** Produce model card and reproducible development evidence; propose final model and locked thresholds, preserving failure cases. Decide whether a more complex Bayesian method materially helps versus simpler calibrated forecasts.
-
-**Acceptance checks.** Owner approves candidate and release criteria; unresolved failed diagnostics remain visible.
-
-**Exit gate.** Owner review of the candidate recommendation and frozen methodology before independent evaluation and a separate release decision.
+**Exit gate.** Owner review of the candidate disposition. Any successor, independent evaluation, qualification or release requires a separate decision.
 
 ## S06 — Controlled holdout and release evaluation
 

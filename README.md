@@ -329,3 +329,26 @@ python3 tools/check.py
 ```
 
 The reference uses Julia's bundled MPFR at 256 bits. The native CPU kernel uses checked uint16 scores. The benchmark cycles 2023 cutoff inputs and scores against synthetic outcomes. It writes private packed draws, verifies their byte counts and hashes, then removes the temporary draw packs and retains the aggregate report and per-chunk digests. Each run uses 11,490 targets per timing mode and checks the packed calculations against the frozen evaluator. A failed accuracy or resource gate requires owner review before outer evaluation. [Approved mathematics](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [Preflight evidence](docs/S05_COMPONENT_CALIBRATION_RESULTS.md)
+
+### S05.05 frozen outer development evaluation
+
+Use the approved archives and a fresh private evidence directory. The runner verifies the S05.04 fit, cutoff manifests, comparison artifacts, exact native build and evaluator, then writes the freeze. The run hashes all candidate issues and draw packs before parsing the pinned scoring outcomes. The only retrospective folds are ending years 2024 and 2025.
+
+```bash
+s05_outer="${BBALLBAYES_S05_OUTER:?Set a fresh private evidence directory}"
+s04_archive="${BBALLBAYES_S04_ARCHIVE:?Set the pinned private S04 archive}"
+s05_residual="${BBALLBAYES_S05_RESIDUAL:?Set the pinned private residual archive}"
+s05_preflight="${BBALLBAYES_S05_CALIBRATION:?Set the audited private S05.04 evidence directory}"
+mkdir -m 700 "$s05_outer"
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -shared -fPIC \
+    scripts/s05_component_kernel.cpp -o "$s05_outer/component.so"
+python3 -m scripts.s05_outer_evaluation freeze --output "$s05_outer" \
+    --archive "$s04_archive" --residual "$s05_residual" --preflight "$s05_preflight" \
+    --library "$s05_outer/component.so"
+python3 -m scripts.s05_outer_evaluation run --output "$s05_outer" \
+    --archive "$s04_archive" --residual "$s05_residual" --library "$s05_outer/component.so"
+python3 -m unittest discover -s tests -p test_s05_outer_evaluation.py -v
+python3 tools/check.py
+```
+
+Retain the private forecast, score and draw packs, audit summaries, and per-mode reliability diagrams. The statistical report applies the original D-04 gates and marks the 24-hour run primary. [Frozen replay protocol](docs/S05_OUTER_EVALUATION_PROTOCOL.md)
