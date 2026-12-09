@@ -49,4 +49,4 @@ The five rows specify alternative likelihoods, priors or predictive laws. Exact 
 
 The formal specification uses one covariance fit and one four-column coefficient fit per retrospective timing mode, shared across outer folds. It sets a measured CPU benchmark gate that includes numerical integration, forecast artifacts and frozen scoring.
 
-Owner mathematical approval of the formal specification is pending. Implementation, fitting and empirical evaluation require a subsequent authorized session.
+The owner approved the formal mathematics at `8fe7fa2` for S05.04 implementation and earlier-development verification. Candidate adoption, outer replay and prospective release evidence have separate approval gates. [Decision register](../decisions.md#d-03-through-d-06--open-design-and-release-decisions)

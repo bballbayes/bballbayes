@@ -305,3 +305,27 @@ Each mode's private `report.json` includes pooled and subgroup reliability bins 
 Copyright © 2026 Joseph Endreola. All rights reserved.
 
 The source code is publicly viewable and proprietary. It carries no open-source software license.
+
+### S05.04 component calibration preflight
+
+Run the approved candidate only on the pinned earlier S04 and residual sensitivity archives and read-only cache. Use a fresh private output directory outside Git. The input builder validates the 2023 inner S04 source pin and reads provider records for ending years 2017–2023. It writes pregame forecasts and scoring labels to separate files. The frozen evaluator and the existing S04, residual and HMC code are used at their frozen checkpoints.
+
+```bash
+s05_calibration="${BBALLBAYES_S05_CALIBRATION:?Set a fresh private evidence directory}"
+s04_archive="${BBALLBAYES_S04_ARCHIVE:?Set the pinned private S04 archive}"
+s05_residual="${BBALLBAYES_S05_RESIDUAL:?Set the pinned private residual archive}"
+s05_julia="${BBALLBAYES_JULIA:?Set the installed Julia executable}"
+mkdir -m 700 "$s05_calibration"
+g++ -O3 -std=c++17 -Wall -Wextra -Werror -shared -fPIC \
+    scripts/s05_component_kernel.cpp -o "$s05_calibration/component.so"
+python3 -m scripts.run_s05_component inputs --output "$s05_calibration" \
+    --archive "$s04_archive" --sensitivity "$s05_residual"
+for stage in forecasts reference pilot diagnostics benchmark; do
+    python3 -m scripts.run_s05_component "$stage" --output "$s05_calibration" \
+        --library "$s05_calibration/component.so" --julia "$s05_julia" || break
+done
+python3 -m unittest discover -s tests -p test_s05_component.py -v
+python3 tools/check.py
+```
+
+The reference uses Julia's bundled MPFR at 256 bits. The native CPU kernel uses checked uint16 scores. The benchmark cycles 2023 cutoff inputs and scores against synthetic outcomes. It writes private packed draws, verifies their byte counts and hashes, then removes the temporary draw packs and retains the aggregate report and per-chunk digests. Each run uses 11,490 targets per timing mode and checks the packed calculations against the frozen evaluator. A failed accuracy or resource gate requires owner review before outer evaluation. [Approved mathematics](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [Preflight evidence](docs/S05_COMPONENT_CALIBRATION_RESULTS.md)

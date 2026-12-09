@@ -77,7 +77,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### Candidate recommendation after the S05.03 owner gate
 
-**Status.** S05.03 formalized the proposed component calibration. Implementation, fitting, numerical and compute verification, and outer comparison require subsequent owner authorization. [Specification](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [S05.03 record](completed.md#s0503--revised-bayesian-component-calibration-specification)
+**Status.** S05.04 implemented and verified the approved component calibration through the 2023 preflight. The outer comparison requires subsequent owner authorization. [S05.04 record](completed.md#s0504--bayesian-component-calibration-implementation-and-preflight) [Specification](docs/S05_COMPONENT_CALIBRATION_SPEC.md) · [S05.03 record](completed.md#s0503--revised-bayesian-component-calibration-specification)
 
 **Dependencies.** Owner mathematical approval, a verified candidate implementation, and the S05.02 candidate comparison.
 
