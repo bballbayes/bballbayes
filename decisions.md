@@ -65,6 +65,8 @@ The owner selected the paired link-scale comparison over the single-family and s
 
 [Approved design](docs/S05_PROBABILISTIC_DESIGN.md#8-owner-decisions-and-implementation-gates) · [Frozen protocol](docs/VALIDATION_SPEC.md)
 
+**D-03 S05 reference-inference checkpoint, 2026-12-09 · Owner compute or inference decision pending.** Preserve the approved reference and stop before the complete replay. Four-chain conditional HMC at a single representative prefix draw and late 2023 cutoff took about 23 wall-seconds. The frozen retrospective workload projects to 9.64 wall-hours per prefix draw on the measured host, before prefix fits, forecasting, diagnostics and scoring. State reuse, native CPU execution, and standalone Julia and GPU kernel benchmarks do not establish an end-to-end path within the current session. The wider-prior probe remained outside convergence tolerances after longer runs. No approximation has been approved or substituted. The options are separately authorized independently funded reference compute, or a separately authorized approximation study tested against reference conditional panels. [Measured workload and diagnostics](docs/S05_PREFLIGHT_RESULTS.md)
+
 ## D-07 — Shared forecasting and publication architecture
 
 - **Approval.** The approved technical path uses one shared statistical engine for pregame forecasts and future in-game updates. Preserve one versioned, validated report per eligible completed game and reuse its factual outputs across publication surfaces.

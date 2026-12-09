@@ -57,6 +57,8 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.01 — Predictive distribution
 
+**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. Owner review of the compute or reference-inference path is pending. S05.02 and S05.03 depend on S05.01. [Preflight results](docs/S05_PREFLIGHT_RESULTS.md)
+
 **Dependencies.** S04 and approved D-03/D-04 probability design.
 
 **Requirements.** Generate reproducible joint draws or an analytically equivalent distribution. Handle impossible score/tie outcomes and overtime under approved target semantics; quantify parameter and outcome uncertainty. Derive win probability, margin/total distributions and intervals from the same joint model.

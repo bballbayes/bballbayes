@@ -191,6 +191,36 @@ The solver reuses sparse matchup rows and checks the full additive prediction do
 
 The tune phase saves each recipe and fold's chronological forecasts and hashes the recipe lock. Outer evaluation checks that lock before reading the outer seasons' cached records. The outer timing directories contain separate outcome cohorts, training and cutoff manifests, candidate forecasts, and per-fixture scores, signed margins and totals in the evaluator inputs. Keep these artifacts in private local storage for reproducibility and future ensemble work. [Aggregate results](docs/S04_POINT_MODEL_RESULTS.md)
 
+## S05 probabilistic preflight
+
+Build the conditional HMC pilot with the local C++17 compiler. Use the private S04 archive directory for earlier chronologies and the frozen replay workload counts. Set `s05_julia` to the already installed Julia executable if running the optional singular-value and kernel checks.
+
+```bash
+s05_dir=$(mktemp -d /tmp/bballbayes-s05.XXXXXX)
+s04_archive="${BBALLBAYES_S04_ARCHIVE:?Set the path to the pinned private S04 archive}"
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
+    scripts/s05_conditional.cpp -o "$s05_dir/solver.so"
+for panel_size in 320 5000; do
+    python3 -m scripts.s05_pilot --solver "$s05_dir/solver.so" --archive "$s04_archive" \
+        --output "$s05_dir/drift-$panel_size.json" --games "$panel_size" --warmup 600 --samples 1200
+done
+python3 -m scripts.s05_evidence cost --archive "$s04_archive" \
+    --early-probe "$s05_dir/drift-320.json" --late-probe "$s05_dir/drift-5000.json" \
+    --output "$s05_dir/cost.json"
+python3 -m scripts.s05_evidence residual --archive "$s04_archive" --output "$s05_dir/residual.json"
+python3 -m scripts.s05_evidence precision --max-draws 32768 --output "$s05_dir/precision.json"
+python3 -m scripts.s05_probe --archive "$s04_archive" --solver "$s05_dir/solver.so" \
+    --output "$s05_dir/probe.json"
+python3 -m scripts.s05_evidence rank --archive "$s04_archive" --julia "$s05_julia" \
+    --output "$s05_dir/rank.json"
+"$s05_julia" --startup-file=no --threads=1 tools/s05_numeric.jl benchmark 1048576
+python3 -m unittest discover -s tests -p 'test_s05*.py' -v
+python3 -m unittest discover -s tests -p test_evaluate_development.py -v
+python3 tools/check.py
+```
+
+Add `--fixed-anchor` for a matched fixed-anchor conditional run or `--prior-multiplier 2` for the wider conditional prior sensitivity. The CPU comparison uses `--games 2500 --warmup 250 --samples 500` with `--jobs 1` and `--jobs 4` and different output filenames. On the measured NVIDIA device, the optional parity benchmark uses `nvcc -O3 -std=c++17 -arch=sm_75 tools/benchmark_s05_count.cu -o "$s05_dir/gpu-count"` and then `"$s05_dir/gpu-count"` with host device access. Keep all generated artifacts outside Git. [Measured preflight and blocker](docs/S05_PREFLIGHT_RESULTS.md)
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.
