@@ -1,6 +1,6 @@
 # Model card for bayes-component-calibration-v1
 
-**Status · 2026-12-09 UTC.** Frozen development candidate implemented at `b941760`. Recommended disposition after S05.05 is redesign, with this version archived as a reproducible research comparison. Owner decision pending. Use the frozen S04 champion and paired residual reference as the existing development controls. [Outer results](S05_OUTER_EVALUATION_RESULTS.md)
+**Status · 2026-12-09 UTC.** Frozen development candidate implemented at `b941760`. The owner rejected promotion after S05.05 and archived this version as a reproducible research comparison. Use the frozen S04 champion and paired residual reference as the existing development controls. [Outer results](S05_OUTER_EVALUATION_RESULTS.md)
 
 ## Model and outputs
 
@@ -10,7 +10,7 @@ The model maps the joint predictive draw to nonnegative integer scores and resol
 
 ## Inputs and evaluation
 
-The model uses the provider-proxy development profile, meaning provider roster and result evidence with independent Division I membership, countability and rights checks still pending. Historical component labels require a complete paired possession and score observation. A score-only target can receive a pregame forecast from the same law. Final score source and realized overtime are audit labels.
+The model uses the provider-proxy development profile, meaning provider team lists and result evidence with independent Division I membership, countability and rights checks still pending. Historical component labels require a complete paired possession and score observation. A score-only target can receive a pregame forecast from the same law. Final score source and realized overtime are audit labels.
 
 Covariance uses ending years 2019–2021. Coefficients and scalers use ending years 2022–2023 and freeze before July 2023. Both outer folds reuse those parameters. Three separate retrospective fits and forecast streams use the matching 12-, 24- or 48-hour S04 cutoff inputs. Evaluation covered all 11,490 eligible fixtures per mode across 2024 and 2025. Point loss was consistently worse than the S04 champion. Brier and log loss were consistently worse than the paired comparator, and the 80% margin interval overcovered. Score-only coverage was complete on nine fixtures per mode, a small diagnostic sample. [Preflight](S05_COMPONENT_CALIBRATION_RESULTS.md) · [Outer results and tests](S05_OUTER_EVALUATION_RESULTS.md)
 
@@ -20,6 +20,6 @@ The current model supports internal research on pregame basketball forecasting a
 
 The possession label is a provisional box-score proxy. The Gaussian working law uses a fixed covariance per mode, treats game rows as independent for fitting, and does not explicitly model regulation and overtime. Strong overtime pace dispersion, cold-start dispersion and the heavier high-distance tail persist in the outer diagnostics. The regressed score means also increase total underprediction. The retrospective modes reconstruct availability and cannot establish contemporaneous issue dates or exact historical versions. Strict prospective results and end-year-2026 holdout results are unavailable for this model. [Data processing](DATA_PROCESSING.md) · [Validation limits](VALIDATION_SPEC.md)
 
-## Recommendation
+## Owner disposition
 
-Keep the current controls for development and return to owner review for a possible redesign. The small margin MAE and CRPS gains did not offset point MAE deterioration in both seasons, event-score failure and margin overcoverage. Any successor informed by this comparison must document 2024–2025 exposure and earn fresh independent evidence. No redesign, outer tuning, or holdout access is authorized by this card.
+Promotion rejected. The small margin MAE and CRPS gains did not offset point MAE deterioration in both seasons, event-score failure and margin overcoverage. The frozen evidence and controls are retained. Any successor informed by this comparison must document 2024–2025 exposure and earn fresh independent evidence. Successor testing and holdout access require separate authorization. [Owner decision](../decisions.md#d-03-through-d-06--open-design-and-release-decisions)

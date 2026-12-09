@@ -1,13 +1,13 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** Local S05.05 checkpoint on `model/s05.05-outer-evaluation`, based on published `b941760`. Checkpoint subject `S05.05: Evaluate frozen Bayesian component calibration`. [Completion record](completed.md#s0505--frozen-outer-development-evaluation)
+**Verified 2026-12-09 UTC.** S05R.01 checkpoint on `model/roster-aware-feasibility` from published `ddfb852`. Checkpoint subject `S05R.01: Assess roster-aware forecasting feasibility`. [Completion record](completed.md#s05r01--roster-aware-architecture-and-data-feasibility)
 
 | Area | Current state |
 | --- | --- |
-| Candidate | `bayes-component-calibration-v1` completed a frozen 2024–2025 outer development comparison. The S04 champion, paired probability benchmark, compiled HMC research reference and D-04 evaluator are retained. |
-| Verification | All 11,490 fixtures per delay issued and scored. Final replay passed numerical, memory, runtime and storage gates. The adapter audit and all 111 offline tests passed. [Evidence](docs/S05_OUTER_EVALUATION_RESULTS.md) |
-| Findings | The candidate failed D-04 promotion at all delays. At 24 hours, point MAE was 1.85% worse than S04. Brier, log loss and 80% margin coverage missed their gates. Redesign is recommended and awaits an owner decision. |
-| Publication and deployment | The approved S05.04 base is published. This checkpoint is local. Git transport in this environment cannot resolve `github.com`. No deployment. |
-| Data and release | Provider-proxy development evidence only. Qualification, strict prospective evidence, and fresh independent evaluation remain pending. Ending-year-2026 holdout protected. |
+| Model and archive | The owner rejected promotion of `bayes-component-calibration-v1`. All 560 evidence files verified and archived in place with a separate private disposition index. S04 and the paired residual benchmark remain frozen development controls. Compiled float64 HMC retains its research role. [D-03 decision](decisions.md#d-03-through-d-06--open-design-and-release-decisions) |
+| Feasibility | Current captures contain team data only. Player-side coverage, as-of roster snapshots, longitudinal player and coach links, endpoint entitlements and acquisition prices remain unverified. The proposed first audit is roster and player boxes. [Study](docs/ROSTER_AWARE_FEASIBILITY.md) |
+| Verification | Read-only development capture audit, archive integrity and all 111 offline checks passed. D-04 criteria, code and data partitions are preserved. |
+| Synchronization and deployment | The predecessor is verified on GitHub. The new branch is local. Approved Git transport cannot resolve `github.com` for the remote preflight. No deployment. |
+| Active work and release | Study complete. Proposed S05R.02–S05R.05 await separate decisions. Independent qualification and prospective evidence remain pending. Ending year 2026 is protected. |
 
-**Next action.** Owner review of the [S05.05 model card and recommendation](docs/S05_COMPONENT_MODEL_CARD.md).
+**Next action.** Owner reviews the study and decides whether to authorize the scoped roster and player-box data audit.

@@ -57,7 +57,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.01 — Predictive distribution
 
-**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. The bounded computational study reached the owner gate. Preconditioned HMC passed the conditional panel diagnostics. No approximation met the full proposed agreement screen. The hierarchical candidate comparison depends on full posterior verification. The component calibration design proceeds under its separate owner-authorized specification track. [Bounded study](docs/S05_COMPUTE_RESULTS.md) · [Preflight](docs/S05_PREFLIGHT_RESULTS.md)
+**Status.** Conditional HMC and predictive-law preflight are verified. The required full modular posterior replay is gated by measured computational cost. The bounded computational study reached the owner gate. Preconditioned HMC passed the conditional panel diagnostics. No approximation met the full proposed agreement screen. The hierarchical candidate comparison depends on full posterior verification. The separately authorized component calibration track concluded with the archived S05.05 comparison. [Bounded study](docs/S05_COMPUTE_RESULTS.md) · [Preflight](docs/S05_PREFLIGHT_RESULTS.md)
 
 **Dependencies.** S04 and approved D-03/D-04 probability design.
 
@@ -67,7 +67,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S05.02 — Calibration and model comparison
 
-**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The frozen component calibration comparison finished in S05.05. The hierarchical candidate remains gated by full posterior verification. [Outer evidence](docs/S05_OUTER_EVALUATION_RESULTS.md) [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
+**Status.** The frozen paired residual probability benchmark has an independent chronological evaluation with its dependence diagnostic. The owner rejected promotion of the frozen S05.05 component calibration candidate and retained its evidence. The hierarchical candidate remains gated by full posterior verification. [Outer evidence](docs/S05_OUTER_EVALUATION_RESULTS.md) [Reference results](docs/S05_RESIDUAL_RESULTS.md) · [Architecture review](docs/S05_REVISED_PATHWAY.md)
 
 **Dependencies.** The candidate comparison requires an approved predictive distribution and chronological calibration protocol. The owner separately authorized the paired residual benchmark track under the existing D-03 design and frozen D-04 protocol.
 
@@ -75,11 +75,41 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Acceptance checks.** Known-answer scoring tests; chronological calibration; empirical coverage and calibration by sample size, season and relevant slices; report tradeoffs and uncertainty without using 2026.
 
-### Candidate recommendation after the S05.03 owner gate
+### S05.05 candidate disposition
 
-**Status.** S05.05 completed the frozen outer evaluation and model card. The recommendation is redesign and archival retention of this candidate as a research comparison. [Completion record](completed.md#s0505--frozen-outer-development-evaluation) · [Model card](docs/S05_COMPONENT_MODEL_CARD.md)
+The owner rejected promotion of `bayes-component-calibration-v1`. The frozen S05.05 evidence is archived and the S04 point control and paired residual probability control are retained. Any successor, independent evaluation, qualification or release requires a separate decision. [Completion record](completed.md#s0505--frozen-outer-development-evaluation) · [Model card](docs/S05_COMPONENT_MODEL_CARD.md)
 
-**Exit gate.** Owner review of the candidate disposition. Any successor, independent evaluation, qualification or release requires a separate decision.
+## S05R — Roster-aware forecasting research (proposed)
+
+S05R.01 completed the [cache-only feasibility study](docs/ROSTER_AWARE_FEASIBILITY.md). The tasks below are proposed for owner review. Independent qualification in S02 and the S06 release gates retain their existing dependencies. Each research step requires separate authority, with no protected access or D-04 changes.
+
+### S05R.02 — Audit roster and player-box data
+
+**Dependencies.** Owner-approved acquisition scope, endpoint entitlement and rights, attempted-call and storage budget, and a positive season allowlist.
+
+**Requirements.** Start with a predeclared sample spanning early development, the portal era and recent development. Measure game and team-season coverage, field and ID completeness, player minute and points reconciliation, dated roster/status availability, and revision lag under cutoff. Test cross-team and cross-season links with reviewed identity examples. Treat lineup and coach records as separately scoped audits.
+
+**Review evidence.** Report per-season coverage against named denominators, linkage failures, missing dates, source rights, tier and measured calls and bytes. Propose field-level gates before expansion. Progress to S05R.03 only with enough reliable as-of continuity evidence and owner approval.
+
+### S05R.03 — Specify roster-adjusted team ratings
+
+**Dependencies.** Accepted S05R.02 evidence and a separate D-03 specification and execution decision.
+
+**Requirements.** Compare frozen S04, learned constant retention and returning-minutes retention before adding other roster effects. Predeclare data fallbacks, inner training folds and same-cohort comparisons. Measure full denominator coverage, fallback use, early-season and high-turnover performance, and end-to-end runtime. Apply frozen D-04 to any promotion decision and record 2024–2025 development exposure.
+
+### S05R.04 — Evaluate probabilistic playing time and player-first ratings
+
+**Dependencies.** Evidence that roster-aware inputs justify the added complexity and sufficient cutoff-eligible player-box, eligibility and identity coverage.
+
+**Requirements.** Validate starts, availability and constrained minutes forecasts before coupling them to partially pooled player production. Compare minutes-only and player-rating ablations with S05R.03 and the frozen controls. Carry uncertainty through separate pace and efficiency components. Report coverage, probability calibration and role- or transfer-related failure modes.
+
+### S05R.05 — Investigate hybrid player, coach and team effects
+
+**Dependencies.** S05R.04 evidence, qualified inputs for the proposed use, credible lineup and coach histories where effects require them, and separate computational and modeling approval.
+
+**Requirements.** Show player, team and coach overlap and identify which effects data can separate from pooled priors. Measure forecast sensitivity and compute costs on bounded panels against a numerical reference before scaling. Investigate tactical, competitive-state and foul effects only when event completeness and pre-event chronology are demonstrated.
+
+**Exit gate.** Owner reviews acquisition and staged specification choices. Fresh independent evaluation and a frozen candidate remain necessary for any advancement to release evaluation.
 
 ## S06 — Controlled holdout and release evaluation
 

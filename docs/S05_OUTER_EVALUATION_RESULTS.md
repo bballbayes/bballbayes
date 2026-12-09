@@ -1,6 +1,6 @@
 # S05.05 outer development results
 
-**2026-12-09 UTC · Provider-proxy development.** Recommend redesign and retain the current implementation as an archived research comparison. Keep the S04 champion for point forecasts and the paired residual benchmark for probabilities. At the primary 24-hour delay the candidate's paired team-score MAE was 1.85% worse than S04, with a 14-day paired bootstrap interval of −2.16% to −1.54% for relative improvement. It also missed D-04's event-score and interval gates in all three retrospective modes. [Model card](S05_COMPONENT_MODEL_CARD.md) · [Frozen protocol](S05_OUTER_EVALUATION_PROTOCOL.md)
+**2026-12-09 UTC · Archived provider-proxy development comparison.** The owner rejected promotion. S04 and the paired residual benchmark remain the frozen development controls. At the primary 24-hour delay the candidate's paired team-score MAE was 1.85% worse than S04, with a 14-day paired bootstrap interval of −2.16% to −1.54% for relative improvement. It also missed D-04's event-score and interval gates in all three retrospective modes. [Model card](S05_COMPONENT_MODEL_CARD.md) · [Frozen protocol](S05_OUTER_EVALUATION_PROTOCOL.md)
 
 ## Cohorts, freeze and acceptance
 
@@ -138,4 +138,4 @@ The first four-worker run finished in 135.6 seconds but exceeded the 2 GiB memor
 
 The verification replay passed all resource limits. It took 125.4 seconds end to end with four workers, including 63.7 seconds for forecasting. Peak aggregate RSS was 804 MiB and private artifacts occupied 4.228 GiB. The final freeze SHA-256 is `726ff14f932091ea5cd3912013d2f1b9d88aa634323f7893c7e4735ff06d093c`. The complete 560-file private evidence manifest SHA-256 is `14ea55138e7323c1ed286f133509a1fdc60b51a4877a6f468ac52b0ec1df156b`.
 
-**Owner review gate.** The execution passed numerical, reproducibility and resource gates. The candidate failed statistical promotion. Preserve the development controls and archive this candidate. A separate decision is required for redesign, fresh independent evaluation, qualification, protected evaluation or release.
+**Archival disposition.** Preserve the final private freeze, fits, issue records, draw packs, paired scores, diagnostics and reports in place under the published 560-file evidence manifest. The roster feasibility study verified every listed file against its digest and retained the initial memory-limit run separately. The S04 and paired residual archives retain their original manifests and roles. Source and aggregate evidence remain in Git. Redesign, fresh independent evaluation, qualification, protected evaluation and release require separate decisions. [Owner decision](../decisions.md#d-03-through-d-06--open-design-and-release-decisions)
