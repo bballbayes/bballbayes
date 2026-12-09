@@ -1,0 +1,2 @@
+# Locked runtime and development dependency set: no third-party Python packages.
+# Use CPython 3.10 or later with its sqlite3, venv, and unittest modules.

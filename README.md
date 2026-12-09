@@ -13,17 +13,25 @@ BBallBayes is under development. Its mission is to provide explainable, statisti
 
 Check the current checkpoint before starting a task. The remaining queue defines session dependencies and acceptance checks. Owner authorization sets the session scope. [Current state](system_state.md) · [Operating instructions](AGENTS.md) · [Remaining plan](plan.md) · [Completed work](completed.md) · [Decision register](decisions.md)
 
-## CBBD coverage diagnostic
+### Local verification
 
-[`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) defaults to men's basketball seasons 2017–2026, covering 2016–17 through 2025–26. It uses Python 3.10 or later and the standard library. Use an explicit ending year of 2025 for development work to preserve the 2025–26 holdout.
-
-From the repository root, set up the environment and run the synthetic tests.
+Use CPython 3.10 or later on POSIX with `sqlite3`, `venv`, and `unittest`. The locked requirements file has no third-party packages. From the repository root, create an isolated environment and run the checks.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m unittest discover -s tests -v
+python -m pip --isolated --disable-pip-version-check --no-cache-dir install --no-index --no-deps --require-hashes -r requirements.txt
+python -m pip --isolated --disable-pip-version-check --no-cache-dir check
+python tools/check.py
 ```
+
+`tools/check.py` checks Python syntax, indentation, and whitespace, then runs the full synthetic suite with a clean environment and a Python socket guard. The fixture tests create their own temporary SQLite caches and reference inputs. They need no credentials or provider data. For a focused run, use `python -m unittest discover -s tests -p test_normalize_cbbd.py -v`. [Engineering decision and license inventory](docs/adr/ENG-02-local-python-foundation.md)
+
+## CBBD coverage diagnostic
+
+[`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) defaults to men's basketball seasons 2017–2026, covering 2016–17 through 2025–26. It uses Python 3.10 or later and the standard library. Use an explicit ending year of 2025 for development work to preserve the 2025–26 holdout.
+
+Follow the [local verification setup](#local-verification) to run the synthetic tests.
 
 Use the following command only with separate owner authorization for provider access. It fills the private cache as needed and reports CBBD internal completeness. Run it from the repository root in a local Bash terminal. The prompt hides the API key and passes it to Python through the environment.
 

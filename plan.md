@@ -10,23 +10,19 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Inputs:** S01 acceptance in `completed.md`, `AGENTS.md`, `docs/DATA_SOURCES.md`, existing reference builder and diagnostics, `docs/PRD.md` D-01/D-02.
 
-### S02.01 — Reproducible engineering foundation (independent of external reference availability)
-
-**Dependencies.** S01 exit gate in `completed.md` and owner authorization of S02. Independent of reference availability.
-
-**Requirements.** Establish or reconcile package layout, pinned/locked dependencies, standard lint/test/type-check commands where relevant, reproducible synthetic fixture workflow, and local CI-equivalent script. Use a minimal Python stack compatible with existing implementation; record licenses and choices in an ADR. Add offline CI configuration if useful, without pushing or provisioning services.
-
-**Acceptance checks.** Clean environment installs from documented manifest, tests run without secrets/network after dependencies are installed, deterministic synthetic smoke test passes, no restricted artifacts in Git. If dependency installation requires network approval, stop at that boundary.
-
 ### S02.02 — Qualify season membership and contest scope
 
-**Dependencies.** S02.01; approved local snapshots with documented use rights and owner-approved coverage thresholds for acceptance.
+**Status.** Blocked on the independent reference snapshots, use-rights evidence, and owner-approved coverage thresholds.
+
+**Dependencies.** [S02.01](completed.md#s0201--reproducible-engineering-foundation), approved local snapshots with documented use rights, and owner-approved coverage thresholds for acceptance.
 
 **Requirements.** Use approved local NCAA research/results exports or another independently approved reference, build/review season-specific IDs and crosswalks, explicitly handle transitions, independents, inactive programs and contest countability. Audit unknowns and contradictions. Propose concrete D-01/D-02 coverage thresholds and obtain owner approval before evaluating acceptance. Compare independent completed-game denominators against CBBD and document gaps by season and division class. Use existing reference builder; do not scrape against terms or assume a third-party software license covers data rights.
 
 **Acceptance checks.** Membership and results provenance, rights, mapping review, counts, unmatched records and scope documented; independent denominators not derived from CBBD; owner-approved coverage thresholds evaluated. No false verification. Historical 2026 reference qualification may be handled separately by the owner/data custodian; development model agent does not inspect 2026 labels or performance.
 
 ### S02.03 — Record qualification and freeze development dataset interface
+
+**Status.** Blocked on S02.02 and the owner decisions below.
 
 **Dependencies.** S02.02 and owner decisions on thresholds, approved uses, and remediation.
 

@@ -1,16 +1,16 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** S01 passed on `feat/data-normalization`. The normalization checkpoint is `f5e4768`. The adoption checkpoint is the S01.02 commit recorded in [completed.md](completed.md#s0102--review-checkpoint-and-workflow-adoption).
+**Verified 2026-12-09 UTC.** Stopped at the S02 exit gate on `feat/engineering-foundation`. S02.01 passed. The accepted S01 baseline is `de97869`. [S02 local checkpoint and evidence](completed.md#s0201--reproducible-engineering-foundation)
 
 | Area | Current state |
 | --- | --- |
-| Implementation | Local CBBD cache, coverage diagnostic, private reference builder, and historical normalizer are implemented. The possession study and D-02 policies are documented. Forecast models, live refresh orchestration, API, and clients are pending. |
-| Deployment | No deployment is recorded. S01 used local tools and private local files. |
-| Active work | Stopped at the S01 exit gate. S02 has not started. |
-| Verification | All 48 tests passed. Two 2017–2025 offline normalizations reproduced the same bundle. The independent S01 audit verified per-season counts and all 52,684 shared estimates. [Evidence](completed.md#s0101--historical-data-normalization) |
-| Data limitations | The cache has no verified membership or countability crosswalk, no documented actual completion timestamps, and no contemporaneous captures at the tested historical cutoff. The provider's possession references contain anomalously low counts, especially in 2017–18. Treat retrospective timing as reconstructed and provider agreement as a comparison. |
-| Known defects | No normalization defect was identified by the S01 checks. The 72 valid finals without a shared estimate retain quality reasons. |
-| Blockers | S02.02 and S02.03 require approved independent season membership and results snapshots, documented usage rights, reviewed crosswalks and denominators, and owner-approved coverage thresholds. |
-| Relevant decisions | D-01 provisional. D-02 scope, timing, refresh, and correction policies approved, with membership verification and the mixed-division comparison pending. D-03 through D-06 remain open. DATA-01 sets provisional 0.44 shared possessions. DATA-02 reserves ending year 2026. GOV-01 defines session authorization. [Decision register](decisions.md) |
+| Implementation | Local CBBD cache, coverage diagnostic, private reference builder, historical normalizer, and offline engineering checks are implemented. The possession study and D-02 policies are documented. Forecast models, live refresh orchestration, API, and clients are pending. |
+| Deployment | No deployment is recorded. S02 used local tools and synthetic fixtures. |
+| Active work | No unblocked S02 package remains. S02.02 and S02.03 are pending. S03 has not started. |
+| Verification | The clean CPython environment passed the offline install, source checks, and all 49 tests, including deterministic CLI normalization. S01 separately verified the real development bundle and all 52,684 shared estimates. [S02 evidence](completed.md#s0201--reproducible-engineering-foundation) · [S01 evidence](completed.md#s0101--historical-data-normalization) |
+| Data limitations | No approved independent membership or contest crosswalk is available. The development cache lacks documented actual completion times and contemporaneous captures at the tested historical cutoff. Provider possession references include anomalously low counts. Ending year 2026 remains protected. |
+| Known defects | No new defect was found in S02. S01 retained quality reasons for the 72 valid finals without a shared estimate. |
+| Blockers | S02.02 needs approved local independent membership and results for 2017–2025, documented use rights, and owner-approved coverage thresholds. S02.03 depends on the resulting qualification and approval of uses, thresholds, and remediation. |
+| Relevant decisions | D-01 remains provisional. D-02 forecast and operations policies are approved; membership, countability, and the mixed-division comparison remain pending. D-03 through D-06 are open. ENG-02 sets the local engineering workflow. [Decision register](decisions.md) |
 
-**Next action.** Await owner authorization for S02. Begin with S02.01 on an authorized feature branch from the accepted S01 checkpoint. The engineering foundation is independent of reference availability. Then verify season-specific classifications and countability, reconcile an independent completed-game denominator offline, and report mapped, unmapped, and missing games before closing data qualification. Preserve the holdout boundary. [Remaining work](plan.md#s02--engineering-foundation-and-independent-data-qualification)
+**Next action.** Obtain owner confirmation of the independent reference source, scope and permitted use, and the path to approved private snapshots for ending years 2017–2025. Resume S02.02 to review mappings and complete denominators, obtain threshold approval, and evaluate coverage offline. [Qualification tasks](plan.md#s0202--qualify-season-membership-and-contest-scope) · [Reference requirements](docs/DATA_SOURCES.md#remaining-d-01-validation)

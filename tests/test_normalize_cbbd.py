@@ -4,6 +4,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import stat
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -366,6 +368,27 @@ class NormalizationTests(unittest.TestCase):
         (first / "games.jsonl").write_text("tampered\n")
         with self.assertRaisesRegex(normalizer.NormalizationError, "integrity"):
             self.run_normalization()
+
+    def test_cli_replays_synthetic_cache_identically(self):
+        self.seed()
+        script = Path(normalizer.__file__).resolve()
+        command = [
+            sys.executable, str(script), "--start-season", str(SEASON), "--end-season", str(SEASON),
+            "--cache-dir", str(self.cache), "--output-dir", str(self.output),
+        ]
+        reports = []
+        for _ in range(2):
+            result = subprocess.run(command, capture_output=True, text=True, check=True)
+            reports.append(json.loads(result.stdout))
+        first, second = reports
+        self.assertFalse(first["reused"])
+        self.assertTrue(second["reused"])
+        self.assertEqual(first["bundle"], second["bundle"])
+        self.assertEqual(first["seasons"], second["seasons"])
+        bundle = Path(first["bundle"])
+        game_record, = read_jsonl(bundle / "games.jsonl")
+        self.assertEqual(game_record["possessions_estimated"], 65.94)
+        self.assertEqual(first["seasons"][0]["team_games"], 2)
 
     def test_missing_or_tampered_cache_never_publishes_partial_bundle(self):
         with closing(CbbdCache(self.cache)):

@@ -48,3 +48,18 @@ Dates are UTC. The historical entries describe bounded deliverables verified in 
 **Acceptance evidence.** Reviewed the supplied plan against local branch ancestry, committed prior work, approved specifications, and the S01.01 code and evidence. The tests and private aggregate audit above passed. The remaining queue preserves S02–S12 exit gates and checks. Tasks and decisions have stable IDs, the handoff is consolidated, and documentation references resolve. Staged and final-tree audits checked for credential patterns and private dataset paths. The local checkpoint is verified with `git status --short --branch`, `git log -2 --oneline`, and `git diff --check HEAD~2 HEAD`. [Run commands](README.md#historical-data-normalization) · [Operating rules](AGENTS.md)
 
 **S01 exit gate.** Accepted normalization and verified local checkpoint. Membership, contest countability, and independent schedule validation remain explicit prerequisites. S01 included no model tuning, holdout access, API calls, push, merge, deployment, or paid provisioning. S02.01 can start after separate authorization. S02.02 and S02.03 depend on approved reference evidence and thresholds.
+
+## S02.01 — Reproducible engineering foundation
+
+**Completed 2026-12-09 UTC.** Implementation and evidence are in the local commit with subject `S02.01: Establish offline engineering verification`. Resolve its SHA with `git log -1 --format=%H --fixed-strings --grep='S02.01: Establish offline engineering verification'`.
+
+**Original requirements.** Reconcile the existing Python layout, lock dependencies, document applicable lint, test and type-check choices, establish a reproducible synthetic workflow and local CI equivalent, and record the tooling decisions and licenses. Acceptance required a clean environment installed from the manifest, tests without secrets or network access, a passing deterministic smoke test, and a Git tree free of restricted artifacts. An offline hosted-CI configuration was optional.
+
+**Acceptance evidence.**
+
+- A new CPython 3.10.12 virtual environment installed the locked, empty dependency set with `--no-index --no-deps --require-hashes -r requirements.txt`. `python -m pip check` found no broken requirements.
+- `python tools/check.py` passed syntax, indentation and whitespace checks, confirmed the socket audit guard, and ran **49 tests** in the isolated environment. Tests use temporary synthetic data and subprocesses inherit the guard. No provider data or credentials are required.
+- The new CLI smoke test verified a known 65.94-possession result and identical bundle reuse across two synthetic normalization runs. The existing reference-builder CLI test also verified byte-identical output. Source review and the staged-file audit checked for secrets and restricted data paths.
+- The existing `scripts/` layout remains the executable interface. The local check requires only stdlib tools, and no static analyzer or hosted CI was added. [Exact setup and verification](README.md#local-verification) · [Engineering decision and licenses](docs/adr/ENG-02-local-python-foundation.md)
+
+**S02 exit gate.** The engineering foundation passed. S02.02 and S02.03 remain in the queue. The documented local locations contained no approved independent membership and results snapshots, and owner-approved coverage thresholds were unavailable. Independent qualification continues to block release. The holdout, provider API, and deployment were outside this work.

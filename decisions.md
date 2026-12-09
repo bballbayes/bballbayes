@@ -50,3 +50,9 @@ No supersession or final owner approval is recorded for D-03 through D-06. [PRD 
 - **Status.** Owner approved adoption and the local S01 commits on 2026-12-09 UTC. Subsequent sessions remain separately authorized.
 - **Rationale and alternatives.** Use a bounded task queue, durable acceptance and decision records, and a verified current-state snapshot. This replaces ad hoc per-step coordination and the evolving handoff file. Sequential execution preserves dependencies and leaves owner decisions and higher-risk actions gated.
 - **History and evidence.** Supersedes the `docs/HANDOFF.md` convention in `2c0ebb4` and the proposed governance sections from the supplied roadmap. Current authority and mandatory stops are in [AGENTS.md](AGENTS.md). Workflow adoption is recorded by the S01.02 commit in [completed.md](completed.md#s0102--review-checkpoint-and-workflow-adoption).
+
+## ENG-02 — Standard-library local verification
+
+- **Status.** Implemented and verified in the authorized S02.01 scope. No separate approval of external tooling, hosting, or repository license changes is recorded.
+- **Rationale and alternatives.** Keep the existing CLI layout and the empty third-party lock. Use CPython and its standard library for local source checks and synthetic tests. Deferring a packaging migration, separate lint or type tools, and hosted CI keeps setup offline and avoids introducing dependencies unrelated to the current scripts.
+- **History and evidence.** Establishes the first local CI command. No supersession. [ADR and licenses](docs/adr/ENG-02-local-python-foundation.md) · [S02.01 evidence](completed.md#s0201--reproducible-engineering-foundation)
