@@ -6,13 +6,14 @@ from datetime import date
 from hashlib import sha256
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import sys
 
 if __package__:
-    from .check_cbbd_coverage import FIRST_SEASON, LAST_SEASON
+    from .cbbd_normalization import FIRST_SEASON, LAST_SEASON
 else:
-    from check_cbbd_coverage import FIRST_SEASON, LAST_SEASON
+    from cbbd_normalization import FIRST_SEASON, LAST_SEASON
 
 
 MEMBERSHIP_COLUMNS = ("season", "reference_team_id", "division")
@@ -22,6 +23,10 @@ RESULT_COLUMNS = (
 )
 CROSSWALK_COLUMNS = ("season", "entity", "reference_id", "cbbd_id")
 DIVISION_FIELDS = {"D1": "division_i_team_ids", "NON_D1": "non_division_i_team_ids"}
+REFERENCE_MATCHUPS = {
+    frozenset({"D1"}): "division_i_vs_division_i",
+    frozenset({"D1", "NON_D1"}): "division_i_vs_non_division_i",
+}
 
 
 def read_csv(path, columns, seasons):
@@ -67,7 +72,7 @@ def build_reference(
             raise ValueError(f"{location}: missing or duplicate team ID, or invalid division")
         membership[season][team_id] = division
 
-    results = {season: set() for season in seasons}
+    results = {season: {} for season in seasons}
     for location, season, row in result_rows:
         game_id = row["reference_game_id"]
         if not game_id or game_id in results[season]:
@@ -88,7 +93,7 @@ def build_reference(
         away_points = integer(row["away_points"], 0, location, "away_points")
         if home_points == away_points:
             raise ValueError(f"{location}: a completed basketball game requires a winner")
-        results[season].add(game_id)
+        results[season][game_id] = game_date, home, away, home_points, away_points
 
     entities = {"team": membership, "game": results}
     crosswalk = {entity: {season: {} for season in seasons} for entity in entities}
@@ -113,15 +118,25 @@ def build_reference(
             classified[DIVISION_FIELDS[membership[season][team_id]]].append(cbbd_id)
         if not classified["division_i_team_ids"] or not results[season]:
             raise ValueError(f"Season {season} requires mapped D1 membership and completed results.")
+        games = []
+        for game_id, (game_date, home, away, home_points, away_points) in sorted(
+            results[season].items()
+        ):
+            divisions = frozenset(membership[season].get(team) for team in (home, away))
+            games.append({
+                "reference_game_id": game_id,
+                "cbbd_game_id": game_lookup.get(game_id),
+                "matchup": REFERENCE_MATCHUPS.get(divisions, "unknown_membership"),
+                "date": game_date.isoformat(),
+                "participants": [[team_lookup.get(home), home_points],
+                                 [team_lookup.get(away), away_points]],
+            })
         reference[str(season)] = {
             "membership_source": f"{membership_source} (CSV SHA-256 {membership_hash})",
             **{field: sorted(ids) for field, ids in classified.items()},
             "final_schedule": {
                 "source": f"{results_source} (CSV SHA-256 {result_hash})",
-                "games": [
-                    {"reference_game_id": game_id, "cbbd_game_id": game_lookup.get(game_id)}
-                    for game_id in sorted(results[season])
-                ],
+                "games": games,
             },
             "crosswalk_sha256": crosswalk_hash,
             "unmapped_division_i_teams": sum(
@@ -152,7 +167,8 @@ def main():
             range(args.start_season, args.end_season + 1),
             args.membership_source, args.results_source,
         )
-        with args.output.open("x", encoding="utf-8", newline="\n") as output:
+        descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as output:
             output.write(json.dumps(reference, indent=2) + "\n")
     except (OSError, ValueError, csv.Error) as error:
         print(f"Could not build reference. {error}", file=sys.stderr)

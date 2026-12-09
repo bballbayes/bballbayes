@@ -43,6 +43,43 @@ def box(game_id, team_id):
 
 
 class CoverageTests(unittest.TestCase):
+    def test_independent_class_totals_scores_and_crosswalk_candidates(self):
+        def contest(ref_id, mapped_id, pairs, kind="division_i_vs_division_i"):
+            return {"reference_game_id": ref_id, "cbbd_game_id": mapped_id,
+                    "date": "2024-11-10", "participants": pairs, "matchup": kind}
+
+        tip = {"startDate": "2024-11-09T23:30:00-02:00", "startTimeTbd": False}
+        games = [
+            game(1, 10, 20), game(2, 11, 21),
+            game(3, 12, 22, **tip), game(4, 13, 23, **tip), game(5, 13, 23, **tip),
+            game(6, 14, 24, **tip),
+        ]
+        reference = {"final_schedule": {"source": "synthetic", "games": [
+            contest("agrees", 1, [[20, 70], [10, 80]]),
+            contest("conflicts", 2, [[11, 81], [21, 70]], "division_i_vs_non_division_i"),
+            contest("candidate", None, [[22, 70], [12, 80]]),
+            contest("ambiguous", None, [[13, 80], [23, 70]]),
+            contest("repeated-a", None, [[14, 80], [24, 70]]),
+            contest("repeated-b", None, [[24, 70], [14, 80]]),
+            contest("unknown", None, [[15, 80], [None, 70]], "unknown_membership"),
+        ]}}
+        report = diagnostic.summarize(2025, games, [], [], reference, propose_matches=True)
+        independent = report["independent_coverage"]
+        self.assertEqual(independent["unreviewed_game_crosswalk_candidates"], [
+            {"entity": "game", "reference_id": "candidate", "cbbd_id": 3},
+        ])
+        self.assertEqual(independent["unmapped_reference_games"], 5)
+        self.assertEqual(independent["score_comparison"],
+                         {"agrees": 1, "conflicts": 1, "unverifiable": 5})
+        by_class = independent["by_reference_matchup"]
+        self.assertEqual(by_class["division_i_vs_non_division_i"]["score_comparison"]["conflicts"], 1)
+        self.assertEqual(by_class["unknown_membership"]["unmapped_reference_games"], 1)
+        self.assertEqual(by_class["division_i_vs_division_i"]["metrics"][
+            "reference_games_found_in_cbbd_schedule"
+        ], {"covered": 1, "total": 5, "percent": 20.0})
+        pooled = diagnostic.aggregate_seasons([report, {**report, "season": 2024}])
+        self.assertEqual(pooled["independent_coverage"]["score_comparison"]["agrees"], 2)
+
     def test_summarizes_final_scores_team_coverage_box_gaps_and_duplicates(self):
         games = [
             game(1, 10, 20), game(1, 10, 20),
@@ -288,6 +325,16 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(replay["aggregate"], original["aggregate"])
         self.assertEqual(replay["cache"]["cache_hits"], 13)
         self.assertEqual(replay["api_calls"]["attempted_requests"], 0)
+        self.https.assert_not_called()
+
+    def test_crosswalk_candidates_reject_holdout_and_online_mode_before_input_reads(self):
+        missing = Path(self.cache_dir.parent) / "missing-reference.json"
+        development = ("--start-season", "2025", "--end-season", "2025")
+        for flags in ((*self.single_season, "--offline"), development):
+            with self.subTest(flags=flags), self.assertRaises(SystemExit) as error:
+                self.run_cli({}, *flags, "--reference", str(missing), "--propose-game-matches")
+            self.assertEqual(error.exception.code, 2)
+        self.assertFalse(self.cache_dir.exists())
         self.https.assert_not_called()
 
     def test_refresh_preserves_record_versions_and_cache_first_uses_latest(self):

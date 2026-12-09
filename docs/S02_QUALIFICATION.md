@@ -1,0 +1,75 @@
+# Historical data qualification proposal
+
+**2026-12-09 UTC.** This proposal covers men's basketball seasons ending in 2017–2025. D-01 source qualification and the remaining D-02 membership and countability decisions await owner review. The offline tooling has synthetic verification. No approved independent data was available for an empirical comparison.
+
+## Source and retrieval decision
+
+1. Request two coordinated exports from NCAA Research and NCAA Statistics. Ask for program-season identity and sport division, including independents, reclassifying and inactive programs, and for contest-level results including countability, event, participant IDs, dates, played scores and administrative dispositions. Ask for both sides of mixed-division games, year-specific scope definitions and per-team schedule totals. Get written terms for access, private retention, commercial validation, derived aggregates and any permitted display or redistribution. The publicly posted NCAA.org terms alone do not grant the needed commercial permissions. Retain the provenance of the exact exports and the rights grant in the private manifest. [NCAA Research](https://www.ncaa.org/what-we-do/research/) · [Men's Basketball Statistics & Records](https://www.ncaa.org/championships/statistics-and-records/mens-basketball/) · [NCAA.org terms](https://www.ncaa.org/terms-of-service/)
+2. If upstream permission expressly covers the archive, SportsDataverse is the repeatable bulk candidate with individually addressable team and schedule assets. Its CC BY 4.0 notice covers its own rights. The documented team export provides team name, ID, season and conference. The schedule exposes contest ID, date, home, away and scores. Confirm opponent and phase coverage and reconcile the team feed to official sport-specific evidence before assigning classifications. Use an owner-authorized retrieval method with the 18 season-specific assets, each pinned to a verified SHA-256. For each of `ncaa_mbb_team_ids` and `ncaa_mbb_schedule`, use the corresponding release tag and asset name `<tag>_<ending year>.csv.gz`. Record the asset URL, provider checksum, retrieval date and checksum of the stored bytes. Revisions published at the same URL require a new snapshot. [Data release and license](https://github.com/sportsdataverse/ncaa-mbb-hoops-data#license) · [NCAA data schemas](https://py.sportsdataverse.org/docs/mbb/reference/loaders/ncaa)
+3. If the official 2025 competition rules establish the intended rights, use Kaggle's 2025 edition as a supplementary Division I score comparison, subject to separate authorization for competition terms and authenticated access if required. List files with `kaggle competitions files march-machine-learning-mania-2025` and retrieve individual reviewed files with `kaggle competitions download march-machine-learning-mania-2025 -f FILE -p PRIVATE_DIR`. Pin and inspect `MTeams.csv`, `MSeasons.csv`, `MRegularSeasonCompactResults.csv`, `MNCAATourneyCompactResults.csv` and `MSecondaryTourneyCompactResults.csv` where supplied. Verify each file's ending-year and contest scope before use. Require documented 2025 postseason completeness before using that edition for full-season comparisons. Kaggle team spans can help find identities for review. [2025 data](https://www.kaggle.com/competitions/march-machine-learning-mania-2025/data) · [2025 rules](https://www.kaggle.com/competitions/march-machine-learning-mania-2025/rules) · [Kaggle CLI](https://github.com/Kaggle/kaggle-cli/blob/main/docs/competitions.md)
+
+Wikidata's structured data has explicit CC0 terms and can supply alias leads. This review found no complete, dated men's basketball division roster or completed-contest ledger there. The publicly demonstrated Google BigQuery NCAA dataset carries noncommercial restrictions in its published dataset description captured by Berkeley course material. Its commercial reuse would require an additional grant. This review used public documentation and metadata. [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) · [BigQuery dataset description, p. 9](https://cs145-fa20.github.io/docs/Getting_Started_with_BigQuery.pdf#page=9)
+
+After approval of the archive route, run this in Bash with `reference_dir` set to an existing private directory outside Git. Supply `approved-digests.txt` with one line per approved asset, formatted as `SHA256 BASENAME`. Use digests independently recorded from the release metadata. The command checks the complete list before retrieving any asset, verifies each download and publishes into a fresh private directory.
+
+```bash
+(
+    set -euo pipefail
+    umask 077
+    cd "$reference_dir"
+    declare -A approved
+    while read -r digest asset extra; do
+        [[ "$digest" =~ ^[0-9a-f]{64}$ && -z "$extra" ]]
+        [[ "$asset" =~ ^ncaa_mbb_(schedule|team_ids)_(201[7-9]|202[0-5])\.csv\.gz$ ]]
+        [[ ! ${approved[$asset]+present} ]]
+        approved[$asset]=$digest
+    done < approved-digests.txt
+    [[ ${#approved[@]} -eq 18 ]]
+    snapshot=$(mktemp -d ./sdv-2017-2025.XXXXXX)
+    for tag in ncaa_mbb_team_ids ncaa_mbb_schedule; do
+        for season in {2017..2025}; do
+            asset="${tag}_${season}.csv.gz"
+            url="https://github.com/sportsdataverse/sportsdataverse-data/releases/download/$tag/$asset"
+            curl --fail --silent --show-error --location --proto '=https' \
+                --output "$snapshot/$asset.partial" "$url"
+            printf '%s  %s\n' "${approved[$asset]}" "$snapshot/$asset.partial" | sha256sum --check
+            mv "$snapshot/$asset.partial" "$snapshot/$asset"
+        done
+    done
+    printf '%s\n' "$snapshot"
+)
+```
+
+## Denominator and identity review
+
+Reconcile the independent program roster to the publication scope of each season's NCAA statistical counts. Use dated sport-specific classification for independents and transitions. Record reclassification and eligibility for championship play separately from division and countability. Keep a positively documented inactive or opted-out program in the roster audit and reconcile the absence of played contests. Leave any opponent lacking affirmative division evidence unknown.
+
+Build the contest universe from the reviewed schedules of the verified Division I programs. Reconcile two schedule entries for Division I vs. Division I and one Division I schedule entry for a confirmed mixed-division game. Deduplicate by independently issued contest ID and review unresolved aliases and date disagreements. Include countable regular-season games, all conference tournaments and countable postseason events. Review each season's rules and all event totals before claiming completeness. Preserve candidate games with unresolved division or countability in the review ledger. Exclude exhibitions, scrimmages, games without a played final, and purely administrative results from the countable played denominator. Retain on-court scores and administrative dispositions separately. [Approved scope](GAME_ELIGIBILITY.md#matchup-and-competition-scope) · [NCAA countable opponents](https://s3.amazonaws.com/fs.ncaa.org/Docs/stats/ForSIDs/CountOppDefinition.pdf)
+
+## Proposed qualification thresholds
+
+Approve these thresholds before any empirical independent acceptance evaluation. Apply each floor to every season and class shown, using integer numerator and denominator counts. Report pooled rates alongside season rates. A zero denominator is inapplicable and needs supporting event or scope evidence. Use independent schedules for denominators and retain unmapped and missing CBBD contests in them. A candidate game mapping contributes coverage only after review.
+
+| Measure | Proposed per-season floor | Rationale |
+| --- | --- | --- |
+| D-02 membership accounting | 100% of the independent Division I roster reconciled to reviewed season classifications and one CBBD ID or a documented inactive exception. Zero unresolved Division I reclassification or identity conflicts. | One missing active program can remove a whole schedule. Inactive exceptions require independent evidence of no countable played games. |
+| D-02 contest-scope accounting | Review 100% of independently discovered played-contest candidates. Unresolved classification or countability at most 0.5% of those candidates. Zero unresolved cases admitted to any model population. | Keeps the potential loss visible even when the final countable denominator cannot classify a candidate. |
+| D-01 schedule and final-score coverage | Division I vs. Division I at least 99.5% each for schedule presence and score agreement. Mixed division at least 98% each for the optional training comparison. | At 5,000 Division I games, 0.5% allows 25 missing. At 450 mixed games, 2% allows nine. Score agreement requires both participant IDs and both exact scores on a CBBD final. Require zero outstanding contradictions among admitted labels. |
+| D-01 scoring and pace input coverage | Division I vs. Division I at least 99% with confirmed scores and usable paired possession estimates. Mixed division at least 95% for the optional comparison. | At 5,000 games, 1% allows 50 gaps. The provisional possession formula requires valid reciprocal team boxes with nonnegative FGA, FTA, ORB and TO and a positive estimate on each side. S01's provider-only baseline of 52,684 usable estimates for 52,756 provider finals supports testing that target. Independent missing games, missing team boxes, score conflicts and invalid fields all count as gaps. |
+| D-02 reconstructed timing availability | At least 99% of countable Division I vs. Division I reference games have a matched usable score and documented completion or an eligible six-hour proxy. Apply the same 95% floor to mixed division if used in the optional comparison. | Limits the historical label and history loss caused by unresolved timing. Report documented, proxied and unavailable counts and retained inputs under each approved delay separately. Strict verification requires exact-version evidence for every admitted input. |
+
+For each season, report the same counts by program, conference or independent status, phase, and mixed-opponent status. Require review of any program with more than one missing score, any phase with coverage below the season floor, and concentrations of missing boxes or timing evidence. A qualifying season rate cannot resolve a concentrated gap by itself. Mixed-division thresholds govern only the optional training comparison. D-03 and D-04 still govern final model inputs and performance thresholds.
+
+## Remediation and proposed dataset interface
+
+Review unmapped contests against independent identity and date evidence. Escalate confirmed schedule or field gaps to the provider using aggregate counts and authorized identifiers. Prefer an independently licensed, reviewed supplement when a verified gap persists. Keep missing box inputs null and preserve exclusion reasons and source lineage. Hold out unknown membership, unverified countability and unreliable completion proxies under D-02. Preserve administrative outcomes and revisions in the audit ledger. Any changed source scope, alternative input policy or decision to proceed with proxy-only analysis needs owner approval.
+
+Use the existing private normalized bundle schema as the substrate. The proposed frozen development interface would join reviewed team-season and contest evidence by explicit season and reviewed IDs. Keep the independently sourced contest ledger distinct from normalized CBBD game and team-game rows. Record eligibility, quality and availability separately. Require an explicit cutoff mode and exact input versions for modeling, with reconstructed times labeled as such. Freeze the approved join schema and verify its coverage with real approved inputs in S02.03. [Normalized bundle schema](DATA_PROCESSING.md#normalized-bundles)
+
+For each private snapshot manifest, record:
+
+- Source and origin, rights evidence and allowed uses, export query or asset URLs, retrieval UTC, version and artifact hashes, ending years, declared date convention and competition scope.
+- Reviewed membership, contest ledger and crosswalk checksums, reviewer and review date, decision and evidence for ambiguous cases, field schema versions and completeness by season, division and phase.
+- CBBD capture IDs and normalized bundle manifest hash, code commit, exact commands, decisions and threshold version, aggregate results and unresolved reasons.
+
+Keep snapshots, manifests with private paths or IDs, crosswalks and row-level reports in restricted directories outside Git with owner-controlled access. Scope all development retrieval and readers to ending years 2017–2025. Publish public-safe aggregate evidence where the source grant permits it. Pin the manifest only after scope, rights, coverage and remediation are accepted. [Builder and offline comparison commands](DATA_SOURCES.md#build-a-private-reference-file)

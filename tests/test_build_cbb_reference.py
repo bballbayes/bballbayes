@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess
+import stat
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -64,9 +65,14 @@ class ReferenceBuilderTests(unittest.TestCase):
         self.assertEqual(reference["2026"]["non_division_i_team_ids"], [92])
         self.assertEqual(reference["2026"]["unmapped_division_i_teams"], 1)
         self.assertEqual(reference["2026"]["final_schedule"]["games"], [
-            {"reference_game_id": "001", "cbbd_game_id": 102},
-            {"reference_game_id": "002", "cbbd_game_id": None},
+            {"reference_game_id": "001", "cbbd_game_id": 102, "date": "2025-11-13",
+             "matchup": "division_i_vs_division_i", "participants": [[90, 70], [None, 61]]},
+            {"reference_game_id": "002", "cbbd_game_id": None, "date": "2025-11-10",
+             "matchup": "unknown_membership", "participants": [[90, 97], [None, 63]]},
         ])
+        self.assertEqual(stat.S_IMODE(first.stat().st_mode), 0o600)
+        self.assertEqual(reference["2025"]["final_schedule"]["games"][0]["matchup"],
+                         "division_i_vs_non_division_i")
         self.assertIn("SHA-256", reference["2026"]["membership_source"])
 
     def test_duplicate_contests_and_crosswalk_collisions_are_rejected(self):

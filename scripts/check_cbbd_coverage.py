@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.client import HTTPException, HTTPSConnection
 import json
 import math
@@ -15,8 +15,10 @@ from urllib.parse import urlencode
 
 if __package__:
     from .cbbd_cache import CacheError, CbbdCache
+    from .cbbd_normalization import LAST_SEASON as DEVELOPMENT_LAST_SEASON, utc_time
 else:
     from cbbd_cache import CacheError, CbbdCache
+    from cbbd_normalization import LAST_SEASON as DEVELOPMENT_LAST_SEASON, utc_time
 
 
 FIRST_SEASON = 2017
@@ -290,8 +292,92 @@ def load_reference(path, seasons):
                 if not valid_id(cbbd_id) or cbbd_id in cbbd_ids:
                     raise DiagnosticError(f"Invalid or duplicate schedule CBBD game ID for {season}.")
                 cbbd_ids.add(cbbd_id)
+            if game.get("matchup", "unknown_membership") not in MATCHUP_TYPES:
+                raise DiagnosticError(f"Invalid independent matchup class for season {season}.")
+            if "participants" in game or "date" in game:
+                validate_reference_contest(game, season)
             reference_ids.add(ref_id)
     return reference
+
+
+def valid_points(value):
+    return type(value) is int and value >= 0
+
+
+def validate_reference_contest(game, season):
+    try:
+        day = date.fromisoformat(game.get("date"))
+        if day.isoformat() != game["date"] or not date(season - 1, 7, 1) <= day < date(
+            season, 7, 1
+        ):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise DiagnosticError(f"Invalid independent contest date for season {season}.") from None
+    participants = game.get("participants")
+    if (not isinstance(participants, list) or len(participants) != 2
+            or any(not isinstance(pair, list) or len(pair) != 2
+                   or (pair[0] is not None and not valid_id(pair[0]))
+                   or not valid_points(pair[1]) for pair in participants)
+            or participants[0][1] == participants[1][1]
+            or (participants[0][0] is not None and participants[0][0] == participants[1][0])):
+        raise DiagnosticError(f"Invalid independent contest participants for season {season}.")
+
+
+def participant_scores(pairs):
+    if pairs is None or any(not valid_id(team) or not valid_points(points) for team, points in pairs):
+        return None
+    if pairs[0][0] == pairs[1][0] or pairs[0][1] == pairs[1][1]:
+        return None
+    return tuple(sorted(map(tuple, pairs)))
+
+
+def provider_participant_scores(row):
+    return participant_scores([
+        (row.get("homeTeamId"), row.get("homePoints")),
+        (row.get("awayTeamId"), row.get("awayPoints")),
+    ])
+
+
+def score_comparison(game, rows):
+    expected = participant_scores(game.get("participants"))
+    if expected is None or not rows:
+        return "unverifiable"
+    observed = {provider_participant_scores(row) for row in rows}
+    if len(observed) != 1 or None in observed:
+        return "unverifiable"
+    return "agrees" if expected in observed else "conflicts"
+
+
+def propose_game_matches(reference_games, final_games):
+    """Propose exact-date, team and score matches for review, with no mapping writes."""
+    def reference_key(game):
+        scores = participant_scores(game.get("participants"))
+        return (game["date"], scores) if scores is not None else None
+
+    reference_keys = Counter(key for game in reference_games if (key := reference_key(game)))
+    mapped = {game["cbbd_game_id"] for game in reference_games}
+    provider_keys = defaultdict(set)
+    for game_id, rows in final_games.items():
+        for row in rows:
+            scores = provider_participant_scores(row)
+            tip = utc_time(row.get("startDate"))
+            if tip is not None and row.get("startTimeTbd") is False and scores is not None:
+                key = tip.date().isoformat(), scores
+                provider_keys[key].add(game_id)
+
+    candidates = []
+    for game in reference_games:
+        if game["cbbd_game_id"] is not None:
+            continue
+        key = reference_key(game)
+        matching = provider_keys.get(key, set())
+        if reference_keys[key] != 1 or len(matching) != 1 or matching & mapped:
+            continue
+        game_id = next(iter(matching))
+        if len(final_games[game_id]) == 1:
+            candidates.append({"entity": "game", "reference_id": game["reference_game_id"],
+                               "cbbd_id": game_id})
+    return candidates
 
 
 def game_participants(rows):
@@ -389,7 +475,7 @@ def possession_metrics(expected_by_game, matched, missing_stats):
     }, samples
 
 
-def summarize(season, games, teams, boxes, reference=None):
+def summarize(season, games, teams, boxes, reference=None, *, propose_matches=False):
     reference = reference or {}
     division_i = set(reference.get("division_i_team_ids", []))
     non_division_i = set(reference.get("non_division_i_team_ids", []))
@@ -507,31 +593,45 @@ def summarize(season, games, teams, boxes, reference=None):
     independent = {"status": "no_independent_schedule"}
     if schedule is not None:
         schedule_games = schedule["games"]
-        mapped = {game["cbbd_game_id"] for game in schedule_games} - {None}
-        total = len(schedule_games)
+        def compare(reference_games):
+            mapped = {game["cbbd_game_id"] for game in reference_games} - {None}
+            total = len(reference_games)
+            score_counts = Counter(
+                score_comparison(game, final_games.get(game["cbbd_game_id"]))
+                for game in reference_games
+            )
+            return {
+                "unmapped_reference_games": total - len(mapped),
+                "mapped_reference_games_absent_from_cbbd_schedule": len(mapped - schedule_ids),
+                "score_comparison": {
+                    key: score_counts[key] for key in ("agrees", "conflicts", "unverifiable")
+                },
+                "metrics": {
+                    key: coverage(len(mapped & ids), total)
+                    for key, ids in (
+                        ("reference_games_found_in_cbbd_schedule", schedule_ids),
+                        ("reference_games_marked_final_in_cbbd", final_games.keys()),
+                        ("reference_games_with_both_scores_in_cbbd", scored_games),
+                        ("reference_games_with_both_team_boxes_in_cbbd", full_game_boxes),
+                        ("reference_games_with_both_core_boxes_in_cbbd", full_core_game_boxes),
+                    )
+                },
+            }
+
         independent = {
             "status": "compared_with_supplied_reference",
             "source": schedule["source"],
-            "unmapped_reference_games": total - len(mapped),
-            "mapped_reference_games_absent_from_cbbd_schedule": len(mapped - schedule_ids),
-            "metrics": {
-                "reference_games_found_in_cbbd_schedule": coverage(
-                    len(mapped & schedule_ids), total
-                ),
-                "reference_games_marked_final_in_cbbd": coverage(
-                    len(mapped & final_games.keys()), total
-                ),
-                "reference_games_with_both_scores_in_cbbd": coverage(
-                    len(mapped & scored_games), total
-                ),
-                "reference_games_with_both_team_boxes_in_cbbd": coverage(
-                    len(mapped & full_game_boxes), total
-                ),
-                "reference_games_with_both_core_boxes_in_cbbd": coverage(
-                    len(mapped & full_core_game_boxes), total
-                ),
+            **compare(schedule_games),
+            "by_reference_matchup": {
+                kind: compare([game for game in schedule_games
+                               if game.get("matchup", "unknown_membership") == kind])
+                for kind in MATCHUP_TYPES
             },
         }
+        if propose_matches:
+            independent["unreviewed_game_crosswalk_candidates"] = propose_game_matches(
+                schedule_games, final_games
+            )
 
     boundaries = window_boundaries(season)
     return {
@@ -589,6 +689,12 @@ def aggregate_seasons(reports):
                 for reference in compared.values()
             ),
             "metrics": aggregate_metrics([reference["metrics"] for reference in compared.values()]),
+            "score_comparison": aggregate_metrics([
+                reference["score_comparison"] for reference in compared.values()
+            ]),
+            "by_reference_matchup": aggregate_metrics([
+                reference["by_reference_matchup"] for reference in compared.values()
+            ]),
         })
     return {
         "internal_completeness": aggregate_metrics([
@@ -603,6 +709,8 @@ def main():
     parser.add_argument("--start-season", type=int, default=FIRST_SEASON, help="First ending year")
     parser.add_argument("--end-season", type=int, default=LAST_SEASON, help="Last ending year")
     parser.add_argument("--reference", type=Path, help="Local reviewed membership and schedule JSON")
+    parser.add_argument("--propose-game-matches", action="store_true",
+                        help="Include unreviewed game crosswalk candidates in the private report")
     parser.add_argument("--cache-dir", type=Path, default=Path("~/.local/share/bballbayes/cbbd"),
                         help="Private directory outside Git (default ~/.local/share/bballbayes/cbbd)")
     mode = parser.add_mutually_exclusive_group()
@@ -611,6 +719,11 @@ def main():
     args = parser.parse_args()
     if not 2 <= args.start_season <= args.end_season <= 9999:
         parser.error("Use an ordered, inclusive range of ending years from 2 through 9999.")
+    if args.propose_game_matches and (
+        not args.reference or not args.offline or args.start_season < FIRST_SEASON
+        or args.end_season > DEVELOPMENT_LAST_SEASON
+    ):
+        parser.error("Game crosswalk candidates require --reference, --offline and years 2017–2025.")
     seasons = range(args.start_season, args.end_season + 1)
     client = CbbdClient(os.environ.get("CBBD_API_KEY", ""), offline=args.offline, refresh=args.refresh)
     season = None
@@ -628,7 +741,10 @@ def main():
                 teams = client.get("/teams", season=season)
                 games = fetch_season(client, "/games", season)
                 boxes = fetch_season(client, "/games/teams", season)
-                report = summarize(season, games, teams, boxes, reference.get(str(season)))
+                report = summarize(
+                    season, games, teams, boxes, reference.get(str(season)),
+                    propose_matches=args.propose_game_matches,
+                )
                 report["input_capture_ids"] = [
                     capture_id for capture_id, endpoint, row_count in client.captures[first_capture:]
                     if endpoint == "/teams" or row_count < RESULT_CAP
