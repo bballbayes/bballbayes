@@ -15,7 +15,7 @@ Check the current checkpoint before starting a task. The remaining queue defines
 
 ### Local verification
 
-Use CPython 3.10 or later on POSIX with `sqlite3`, `venv`, and `unittest`. The locked requirements file has no third-party packages. From the repository root, create an isolated environment and run the checks.
+Use CPython 3.10 or later on POSIX with `sqlite3`, `venv`, and `unittest`. The S04 solver tests use GNU C++ and its system linker on Linux. The locked Python requirements file has no third-party packages. From the repository root, create an isolated environment and run the checks.
 
 ```bash
 python3 -m venv .venv
@@ -176,12 +176,20 @@ g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
     scripts/s04_solver.cpp -o "$s04_dir/solver.so"
 env -u CBBD_API_KEY PYTHONHASHSEED=1 python3 scripts/run_development_point_models.py benchmark \
     --solver "$s04_dir/solver.so" --reference "$reference" --output-dir "$s04_dir/experiment"
+env -u CBBD_API_KEY PYTHONHASHSEED=1 python3 scripts/run_development_point_models.py tune \
+    --solver "$s04_dir/solver.so" --reference "$reference" --output-dir "$s04_dir/experiment" --jobs 6
+env -u CBBD_API_KEY PYTHONHASHSEED=1 python3 scripts/evaluate_s04_point_models.py \
+    --solver "$s04_dir/solver.so" --reference "$reference" --output-dir "$s04_dir/experiment"
+env -u CBBD_API_KEY PYTHONHASHSEED=19 python3 tools/audit_s04.py \
+    --solver "$s04_dir/solver.so" --archive "$s04_dir/experiment"
 python3 -m unittest discover -s tests -p 'test_s04*.py' -v
 python3 -m unittest discover -s tests -p test_evaluate_development.py -v
 python3 tools/check.py
 ```
 
 The solver reuses sparse matchup rows and checks the full additive prediction domain by searching for its most violated constraints. Warm fits use the last cutoff's coefficients and retry from a feasible prior if needed. The benchmark measures full chronological replay for both links and independently starts selected cutoffs cold. [Approved objective and selection grid](docs/MODEL_SPEC.md)
+
+The tune phase saves each recipe and fold's chronological forecasts and hashes the recipe lock. Outer evaluation checks that lock before reading the outer seasons' cached records. The outer timing directories contain separate outcome cohorts, training and cutoff manifests, candidate forecasts, and per-fixture scores, signed margins and totals in the evaluator inputs. Keep these artifacts in private local storage for reproducibility and future ensemble work.
 
 ## Copyright and Source Code
 

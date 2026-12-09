@@ -51,13 +51,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **S04.01 verified.** [Rating solver and benchmark evidence](completed.md#s0401--independent-team-ratings)
 
-### S04.02 — Pregame score model
-
-**Dependencies.** S04.01 and approved score and overtime estimands.
-
-**Requirements.** Fit candidate simple linear/regularized models with a separate possession forecast and offensive/defensive points-per-possession components; combine them into coherent home and away expected scores. Define feature transformations and fit parameters on eligible training data only. Include score, signed margin and total output.
-
-**Acceptance checks.** Scores finite/nonnegative, margin = home − away, total = home + away, home/away/neutral symmetry checked where applicable; test known-answer fixtures, overtime policy and cold starts; report MAE/RMSE/bias by fold vs baseline, coverage and season slices. No holdout access.
+**S04.02 verified.** [Point forecasts and frozen evaluation evidence](completed.md#s0402--pregame-score-model)
 
 ### S04.03 — Document point-model candidates
 

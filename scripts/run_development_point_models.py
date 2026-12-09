@@ -96,7 +96,7 @@ def source_manifest(library):
         "release_eligible": False, "profile": "provider-proxy", "reference_sha256": REFERENCE_SHA,
         "source_sha256": {name: file_digest(ROOT / name) for name in paths},
         "native_sha256": file_digest(library), "python": platform.python_version(),
-        "machine": platform.machine(), "runtime_libc": platform.libc_ver(),
+        "machine": platform.machine(), "runtime_libc": list(platform.libc_ver()),
     }
 
 
