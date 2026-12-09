@@ -1,12 +1,32 @@
 # BBallBayes development handoff
 
+## Historical normalization implementation
+
+On local branch `feat/data-normalization`, `scripts/normalize_cbbd.py` creates private, versioned game and team-game JSONL files, an issue log, and a manifest from the read-only CBBD cache. It keeps provider-reported possessions alongside the shared 0.44 estimate, verifies game duration before computing per-40 rates, and supports verified and reconstructed cutoff runs. Development runs are restricted to ending years 2017–2025. [Run and verification commands](../README.md#historical-data-normalization) · [Bundle schema and quality rules](DATA_PROCESSING.md#normalized-bundles)
+
+All 48 tests passed with `python3 -m unittest discover -s tests -v`. The development snapshot reused the same bundle on rerun. It contains 54,369 games, 108,666 matched team-game rows, 52,684 shared possession estimates, and 52,685 verified durations. The default private output is under `~/.local/share/bballbayes/normalized`. The development cache lacks contemporaneous capture evidence at the tested historical cutoff and actual completion timestamps, so retrospective eligibility uses the approved proxy. No membership or contest crosswalk was available. All matchup classifications remain unknown and forecast and training scope remain withheld.
+
+On 2026-12-09 UTC, S01 re-ran all 48 tests and two development-only normalizations. Both replays resolved to bundle `99366f61fb5b4cc44efc6c3e50678712fa3e013ae63a4d338c8bbe6c2bff5891`. An independent check reconciled all nine seasons to the uncapped cache keys, checked provenance against 156 development captures, recalculated every shared estimate, and checked the duration gates and output hashes. The raw cache was read-only and its file metadata matched before and after. No provider calls or holdout reads occurred.
+
+| Ending year | Games | Team-games | Shared estimates | Verified durations |
+| --- | ---: | ---: | ---: | ---: |
+| 2017 | 5,982 | 11,896 | 5,920 | 5,930 |
+| 2018 | 5,987 | 11,974 | 5,961 | 5,937 |
+| 2019 | 6,066 | 12,132 | 6,040 | 6,047 |
+| 2020 | 5,856 | 11,712 | 5,767 | 5,766 |
+| 2021 | 5,282 | 10,564 | 4,285 | 4,285 |
+| 2022 | 6,387 | 12,774 | 5,966 | 5,966 |
+| 2023 | 6,261 | 12,520 | 6,220 | 6,221 |
+| 2024 | 6,249 | 12,498 | 6,241 | 6,242 |
+| 2025 | 6,299 | 12,596 | 6,284 | 6,291 |
+
 ## D-02 game eligibility policy
 
 The owner approved verified Division I vs. Division I publication, forecast timing, the retrospective completion proxy, the 500-attempt monthly project ceiling, and the schedule and correction policies. Verify season-specific membership and countability before comparing Division I-only training with a variant using countable mixed-division games and separate opponent-strength adjustments. The prior read-only audit replayed 165 development captures with zero API calls. The comparison and the 2025–26 holdout evaluation remain pending. [Policy and cached evidence](GAME_ELIGIBILITY.md)
 
 ## Historical data normalization policy
 
-The review draft specifies the averaged 0.44 possession estimator, separate provider-reported values, quality and membership rules, and version-specific cutoff eligibility. This update is documentation only. Implementation and 2025–26 evaluation remain pending. [Normalization methodology](DATA_PROCESSING.md)
+The methodology specifies the averaged 0.44 estimator and separate provider values, quality and membership rules, and version-specific cutoff eligibility. The normalization implementation covers the approved development seasons. Independent validation and 2025–26 evaluation remain pending. [Normalization methodology](DATA_PROCESSING.md)
 
 ## Offline possession estimation
 

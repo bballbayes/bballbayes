@@ -35,3 +35,22 @@ Only completed prior games may supply postgame features at a pregame cutoff. In 
 For retrospective backtesting with unknown historical availability, use a separately labeled reconstructed eligibility time based on documented game completion or the approved D-02 completion proxy plus the 24-hour delay. Require that time to be at or before the cutoff. Repeat at 12 and 48 hours and report sample sizes and metrics for each delay. Withhold records that lack documented completion and fail the proxy eligibility rules. Exclude versions known to have become available after the cutoff. Current backfills may include historical revisions whose original availability cannot be established. [Completion and cutoff rules](GAME_ELIGIBILITY.md#pregame-cutoff-and-historical-availability)
 
 Keep the study's chronological split of 2016–17 through 2022–23 for training and 2023–24 through 2024–25 for validation. Reserve **2025–26** for future held-out evaluation. Keep that season outside development normalization runs, quality profiling, threshold selection, and tuning. Freeze the estimator, quality rules, and evaluation protocol before opening the holdout.
+
+## Normalized bundles
+
+The normalizer reads `/games` and `/games/teams` captures from the private SQLite cache. It verifies payload and row hashes and uses the most recent uncapped observations to build the default snapshot. Capped observations remain traceable. A row that only appears in a capped capture or disappears from a complete replay is flagged. If distinct authoritative versions have the same receipt time, the affected record stays unresolved. Later captures can produce a new bundle while earlier bundles remain available.
+
+| File | Contents |
+| --- | --- |
+| `games.jsonl` | Schedule identity, membership and countability status, outcomes, forecast deadlines, full-game and per-40 possessions, duration, and availability of outcomes and derived values |
+| `team_games.jsonl` | Matched team and opponent IDs, points, possession inputs, own and shared estimates, provider-reported possessions and residuals, per-40 possessions and points, and box availability |
+| `issues.jsonl` | Unmatched and unresolved source records, with reasons and source references. Field and game-level quality flags also appear in the two datasets. |
+| `manifest.json` | Policy version, run options, capture metadata, per-season counts, and file hashes |
+
+Records reference source capture IDs, zero-based row indexes, and record SHA-256 hashes. Capture metadata supplies the request, payload hash, and receipt UTC time recorded by the cache at ingestion. The shared estimate links both contributing boxes. The directory name hashes the manifest. Completed bundles are published together and identical runs verify the existing files before reusing them.
+
+Duration verification uses period scores that reconcile to the final totals and show a tie before each overtime period. Both team boxes must agree with the expected 40 regulation minutes plus five minutes per overtime period for per-40 rates to be available. The versioned review threshold is an absolute difference of at least 10 possessions, applied to differences between the two own estimates, between valid reported values, and between the shared estimate and each valid reported value.
+
+The cutoff modes withhold postgame values when timing evidence fails. The verified mode sees only captures received by the supplied cutoff. A reconstructed view uses the latest exact version captured by cutoff when available. If all observations are postdated, it can use the first observed version under the completion proxy and reporting delay, with subsequent observed revisions left out. Neither the capture receipt nor the proxy supplies an exact provider publication timestamp. The current cache lacks documented completion times. Some historical cutoff windows have no contemporaneous captures, which the manifest reports.
+
+The cache-only pipeline keeps membership unknown and leaves contest countability unverified or flagged as an exhibition or scrimmage. Forecast and training scope remain withheld until verified evidence is available. [Run and verification commands](../README.md#historical-data-normalization)

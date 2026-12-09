@@ -83,6 +83,19 @@ The example uses synthetic IDs. Repeat the season object for each year in the re
 - Unmatched box diagnostics count invalid keys, games absent from the schedule, games without a final status, unresolved scheduled participants, and team IDs outside fully resolved final matchups. The sample keys support local follow-up. CBBD's published box endpoint joins both teams' stats records, so a missing underlying stats row for either team can cause both boxes to be absent. [CBBD games implementation](https://github.com/CFBD/cbb-api/blob/main/src/app/games/service.ts)
 - Possession diagnostics count absent team boxes, missing or nonnumeric own possessions, and nonpositive own possessions. They also count gaps with a positive reciprocal opponent value tied to the same team ID and field gaps with all four inputs for a box-score estimate (field-goal attempts, free-throw attempts, offensive rebounds, and turnovers). The report uses stored values for coverage. Numeric zero counts as present in general field checks, while the possession-specific availability metric requires a positive number. A field gap in any duplicate row counts against that key.
 
+## Historical data normalization
+
+Run the normalizer with Python 3.10 or later from the repository root. It reads the private SQLite cache in read-only mode and accepts ending years 2017–2025. The command prints progress for each season to stderr and a JSON summary with the bundle path to stdout.
+
+```bash
+python3 scripts/normalize_cbbd.py --start-season 2017 --end-season 2025
+python3 -m unittest discover -s tests -v
+```
+
+The default output is `~/.local/share/bballbayes/normalized`. Use `--output-dir` to select another private directory outside Git and separate from the raw cache. Each bundle contains `games.jsonl`, `team_games.jsonl`, `issues.jsonl`, and `manifest.json`. An identical run verifies and reuses the same bundle. Use the manifest to resolve row provenance against the source cache.
+
+The default snapshot is for data quality review. Use `--mode verified --as-of <timestamp>` to gate by exact-version capture evidence, or `--mode retrospective --as-of <timestamp> --reporting-delay 24` to use reconstructed historical eligibility. Supply the target's input cutoff with a UTC offset. The retrospective sensitivity options are 12 and 48 hours. Never construct pregame features from the ungated snapshot. [Data schema and quality rules](docs/DATA_PROCESSING.md#normalized-bundles) · [Cutoff and membership policy](docs/GAME_ELIGIBILITY.md)
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.
