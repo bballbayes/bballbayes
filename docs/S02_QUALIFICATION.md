@@ -58,7 +58,7 @@ Approve these thresholds before any empirical independent acceptance evaluation.
 | D-02 contest-scope accounting | Review 100% of independently discovered played-contest candidates. Unresolved classification or countability at most 0.5% of those candidates. Zero unresolved cases admitted to any model population. | Keeps the potential loss visible even when the final countable denominator cannot classify a candidate. |
 | D-01 schedule and final-score coverage | Division I vs. Division I at least 99.5% each for schedule presence and score agreement. Mixed division at least 98% each for the optional training comparison. | At 5,000 Division I games, 0.5% allows 25 missing. At 450 mixed games, 2% allows nine. Score agreement requires both participant IDs and both exact scores on a CBBD final. Require zero outstanding contradictions among admitted labels. |
 | D-01 scoring and pace input coverage | Division I vs. Division I at least 99% with confirmed scores and usable paired possession estimates. Mixed division at least 95% for the optional comparison. | At 5,000 games, 1% allows 50 gaps. The provisional possession formula requires valid reciprocal team boxes with nonnegative FGA, FTA, ORB and TO and a positive estimate on each side. S01's provider-only baseline of 52,684 usable estimates for 52,756 provider finals supports testing that target. Independent missing games, missing team boxes, score conflicts and invalid fields all count as gaps. |
-| D-02 reconstructed timing availability | At least 99% of countable Division I vs. Division I reference games have a matched usable score and documented completion or an eligible six-hour proxy. Apply the same 95% floor to mixed division if used in the optional comparison. | Limits the historical label and history loss caused by unresolved timing. Report documented, proxied and unavailable counts and retained inputs under each approved delay separately. Strict verification requires exact-version evidence for every admitted input. |
+| D-02 reconstructed timing availability | At least 99% of countable Division I vs. Division I reference games have a matched usable score and documented completion or an eligible six-hour proxy. Mixed division requires 95% for the optional comparison. | Limits the historical label and history loss caused by unresolved timing. Report documented, proxied and unavailable counts and retained inputs under each approved delay separately. Strict verification requires exact-version evidence for every admitted input. |
 
 For each season, report the same counts by program, conference or independent status, phase, and mixed-opponent status. Require review of any program with more than one missing score, any phase with coverage below the season floor, and concentrations of missing boxes or timing evidence. A qualifying season rate cannot resolve a concentrated gap by itself. Mixed-division thresholds govern only the optional training comparison. D-03 and D-04 still govern final model inputs and performance thresholds.
 
@@ -75,3 +75,54 @@ For each private snapshot manifest, record:
 - CBBD capture IDs and normalized bundle manifest hash, code commit, exact commands, decisions and threshold version, aggregate results and unresolved reasons.
 
 Keep snapshots, manifests with private paths or IDs, crosswalks and row-level reports in restricted directories outside Git with owner-controlled access. Scope all development retrieval and readers to ending years 2017–2025. Publish public-safe aggregate evidence where the source grant permits it. Pin the manifest only after scope, rights, coverage and remediation are accepted. [Builder and offline comparison commands](DATA_SOURCES.md#build-a-private-reference-file)
+
+## Kaggle 2025 supplementary audit
+
+**Acquisition status.** Kaggle's official 2025 Data page lists CC BY 4.0. That license allows commercial copying and adaptation of licensed material subject to attribution. The 2025 Rules page and its alternate URL did not expose the full competition-specific terms in public review. Platform terms refer to competition-specific rules. The post-competition private-retention conditions, any limits on internal access, and the scope of the license for the actual files are therefore unverified. The 2025 files remain unacquired. Obtain the applicable 2025 terms or written confirmation from Kaggle or the rights holder for private retention and commercial validation. Preserve that evidence alongside the snapshot. [2025 data and license label](https://www.kaggle.com/competitions/march-machine-learning-mania-2025/data) · [2025 rules](https://www.kaggle.com/competitions/march-machine-learning-mania-2025/rules) · [Kaggle terms](https://www.kaggle.com/terms) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+| Coverage area | What the 2025 edition can establish |
+| --- | --- |
+| Membership | `MTeams.csv` and `MTeamSpellings.csv` provide competition identifiers, aliases and first/last listed Division I seasons. Team spans and appearances support identity review. Independents, inactive and reclassifying programs, gaps inside spans, and status changes require sport-specific external evidence. Omitted opponents remain unclassified. |
+| Countability | Compact results support game and score identity for the supplied matchups. They carry no authoritative countability disposition for exhibitions, forfeits, vacaturs, cancellations or mixed-division games. A CBBD-only final between mapped teams is a review lead and may be out of Kaggle scope. |
+| Regular season and conference tournaments | The regular compact file is the primary comparison input. It can include conference tournaments. For a separate conference-tournament coverage assessment, reconcile event membership using supplemental scope evidence. Check all nine years for actual row counts and date ranges. |
+| NCAA tournament | A contemporary academic analysis reports that its copy of the 2025 edition contained historical NCAA tournament results through 2024. Kaggle's final leaderboard confirms scoring after the tournament but does not establish an update to the downloadable men's compact results. Check the exact snapshot against the official bracket including First Four. Expect no NCAA tournament in 2020. |
+| Other postseason | The secondary compact file supports only the seasons and events present in that copy. The organizer says secondary results normally enter the following competition edition, so 2025 secondary postseason is a likely gap. Verify event counts and coverage against event records. |
+
+[Compact result format and phases](https://www.kaggle.com/code/lucabasa/march-madness-model-validation-strategies/data) · [2025 snapshot described by UW–Madison, p. 3](https://pages.stat.wisc.edu/~jgillett/451/project/presentations/01.pdf#page=3) · [Kaggle 2025 leaderboard](https://www.kaggle.com/competitions/march-machine-learning-mania-2025/leaderboard) · [Competition host's secondary-tournament update policy](https://www.kaggle.com/competitions/march-machine-learning-mania-2026/discussion/680419) · [NCAA championship history](https://www.ncaa.com/history/basketball-men/d1)
+
+### Retrieval and reconciliation
+
+After verifying rights and any required account authorization, use the official Kaggle CLI in a private directory outside Git. Keep the six named CSVs together in that directory. Record the retrieval date, competition edition and CLI version. The current file-level `--unzip` flag unwraps compressed responses. The reconciliation report hashes each CSV as read. [Official CLI](https://github.com/Kaggle/kaggle-cli/blob/main/docs/competitions.md)
+
+```bash
+(
+    set -euo pipefail
+    umask 077
+    slug=march-machine-learning-mania-2025
+    source_dir=$(mktemp -d "$HOME/kaggle-mmlm-2025.XXXXXX")
+    for file in MTeams.csv MTeamSpellings.csv MSeasons.csv \
+        MRegularSeasonCompactResults.csv MNCAATourneyCompactResults.csv \
+        MSecondaryTourneyCompactResults.csv; do
+        kaggle competitions download "$slug" -f "$file" -p "$source_dir" --unzip
+        test -f "$source_dir/$file"
+    done
+    printf '%s\n' "$source_dir"
+)
+```
+
+Run from the repository root with `source_dir` set to the verified snapshot directory and `audit_dir` set to a private directory outside Git and outside the read-only CBBD cache.
+
+```bash
+env -u CBBD_API_KEY python3 scripts/reconcile_kaggle_2025.py \
+    --source-dir "$source_dir" --output "$audit_dir/kaggle-2025-review.json"
+```
+
+The report records input hashes, cache capture IDs, candidate IDs and per-season counts by result phase. Review candidate team matches against identity evidence, then rerun to a new output file with `--reviewed-teams /private/path/team-review.csv`. The exact header is `season,kaggle_team_id,cbbd_team_id`. Keep review evidence in the private snapshot manifest. Automatic name mappings require mutual uniqueness after normalization and use only the same season's CBBD team and schedule labels. Team candidates remain distinct from any reviewed mappings in every report.
+
+Contest candidates use the two mapped teams and `DayZero + DayNum`. The comparison considers confirmed tip dates in UTC and the possible preceding US local date for tips before 10:00 UTC. It requires a unique pairing on both sides and compares scores by participant after pairing. Close rematches, duplicated source rows, unreliable dates and ambiguous identities require review. Missing Kaggle phases appear as zero source rows, with no presumption of full or empty real-world coverage. A score agreement with reviewed team IDs is a comparison result for a supplied row. Full D-01/D-02 qualification still requires the independent membership and countability review, verified season/event completeness and accepted thresholds. The Kaggle report cannot serve as the verified membership input to the independent reference builder.
+
+## Proposed development-only S03 pathway
+
+Ask the owner to authorize a bounded S03 development session with two explicit data profiles. Start with **synthetic development** for the dataset adapter, chronological splitter, pregame availability tests, feature builders and known-answer baseline tests. Keep synthetic examples and expected results deterministic. Add a **CBBD provider-proxy development** profile only if the owner approves empirical exploration and the S03 splits, baselines, metrics and cohort definition. Read pinned 2017–2025 normalized snapshots from the existing read-only cache, keep division and countability unknown, and preserve the reasons for exclusions, missing inputs and withheld fixtures. Record source capture versions and the chosen cutoff mode. Use eligible reconstructed timings with the approved reporting delays, and apply the existing strict evidence requirements to any prospective run.
+
+Label every empirical table and artifact **provider-proxy development only**. Keep profiles, manifests and output paths explicit. Reports should identify denominator counts, missingness, temporal mode, exploratory selection and limits on generalization. Keep Kaggle data out of fitting and use it only for the approved supplementary audit if cleared. Prevent exploratory models, weights, thresholds and metrics from being accepted by release tooling. Keep all production evidence gates active. Require S02 qualification, a frozen S03 protocol, fresh qualified training and evaluation, and the separately authorized holdout procedure before release claims or deployment. [S03 and holdout gates](../plan.md#s03--chronological-experiment-harness-and-baseline)

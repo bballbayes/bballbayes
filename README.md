@@ -88,6 +88,8 @@ The example uses synthetic IDs. Repeat the season object for each year in the re
 }
 ```
 
+For supplementary score comparison with approved Kaggle 2025 files, use `scripts/reconcile_kaggle_2025.py`. It reads the local CBBD cache only and writes a private report for team and contest review. [Kaggle audit commands and coverage limits](docs/S02_QUALIFICATION.md#kaggle-2025-supplementary-audit)
+
 ### Report
 
 - `internal_completeness` uses CBBD's own schedule and team list. The report counts all schedule statuses and measures scores and box completeness on final games. It shows Division I vs. Division I, Division I vs. non-Division I, non-Division I vs. non-Division I, and games with unknown membership. Overall rates pool season-level numerators and denominators, so games and teams from different seasons contribute separately.

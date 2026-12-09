@@ -12,7 +12,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 ### S02.02 — Qualify season membership and contest scope
 
-**Status.** Source review, proposed thresholds, and synthetic verification of the offline crosswalk and coverage diagnostics are available. The empirical audit is blocked on approved independent snapshots, use-rights evidence and owner approval of the thresholds. [Source and threshold proposal](docs/S02_QUALIFICATION.md)
+**Status.** Source review, proposed thresholds, and synthetic verification of the offline crosswalk and coverage diagnostics are available. A supplemental Kaggle 2025 score audit is prepared. Acquisition awaits verification of the 2025 competition terms. Full qualification still requires approved independent membership and countability evidence, complete result coverage, and owner approval of the thresholds. [Source and threshold proposal](docs/S02_QUALIFICATION.md)
 
 **Dependencies.** [S02.01](completed.md#s0201--reproducible-engineering-foundation), approved local snapshots with documented use rights, and owner-approved coverage thresholds for acceptance.
 
