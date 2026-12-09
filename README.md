@@ -164,6 +164,25 @@ python3 tools/check.py
 
 The freeze command prepares reproducibility hashes for review. The approved holdout procedure remains separately gated. [Evaluation specification and input formats](docs/VALIDATION_SPEC.md)
 
+## S04 point models
+
+The experimental fitter uses the standard-library Python runner and a locally built C++17 shared library. On the verified Linux setup, GNU C++ and its system linker are required for the fit and its synthetic tests. The Python dependency lock is empty.
+
+Use the byte-identical S03 report from [the baseline run](#s03-provider-proxy-baselines) as `reference`. The experiment directory must be private and outside Git worktrees and the raw cache. The benchmark and solver outputs are local artifacts.
+
+```bash
+s04_dir=$(mktemp -d /tmp/bballbayes-s04.XXXXXX)
+g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared \
+    scripts/s04_solver.cpp -o "$s04_dir/solver.so"
+env -u CBBD_API_KEY PYTHONHASHSEED=1 python3 scripts/run_development_point_models.py benchmark \
+    --solver "$s04_dir/solver.so" --reference "$reference" --output-dir "$s04_dir/experiment"
+python3 -m unittest discover -s tests -p 'test_s04*.py' -v
+python3 -m unittest discover -s tests -p test_evaluate_development.py -v
+python3 tools/check.py
+```
+
+The solver reuses sparse matchup rows and checks the full additive prediction domain by searching for its most violated constraints. Warm fits use the last cutoff's coefficients and retry from a feasible prior if needed. The benchmark measures full chronological replay for both links and independently starts selected cutoffs cold. [Approved objective and selection grid](docs/MODEL_SPEC.md)
+
 ## Copyright and Source Code
 
 Copyright © 2026 Joseph Endreola. All rights reserved.

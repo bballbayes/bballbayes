@@ -49,15 +49,7 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 **Entry gate passed.** The owner approved both links, the full-game score estimand, venue effects, shrinkage and tuning rules, and exploratory synthetic and provider-proxy inputs. The owner's acceptance of the resulting point-model recommendation remains at the exit gate. [Approvals](decisions.md#d-03-through-d-06--open-design-and-release-decisions)
 
-### S04.01 — Independent team ratings
-
-**Status.** D-03 design approved for implementation and exploratory fitting. The qualified mixed-division variant remains deferred. [Approved design](docs/MODEL_SPEC.md#9-owner-approval)
-
-**Dependencies.** S03 and owner approval of D-03 point-model design. Mixed-division comparison requires verified crosswalks.
-
-**Requirements.** Implement opponent-adjusted offensive and defensive strength and pace, with regularization, identifiability constraints, recency/prior policy, explicit cold-start behavior and as-of updates. Include an optional distinct non-D-I program/season strength variant only when membership and countability are verified. Avoid unidentifiable mixed-division effects; use documented shrinkage or flag unavailable.
-
-**Acceptance checks.** Synthetic schedule demonstrates directionally correct opponent-strength adjustment, ratings are identifiable and deterministic, no future data, team changes and sparse opponents handled, convergence and constraints verified. Compare D-I-only vs mixed-training variants on identical D-I validation targets.
+**S04.01 verified.** [Rating solver and benchmark evidence](completed.md#s0401--independent-team-ratings)
 
 ### S04.02 — Pregame score model
 
