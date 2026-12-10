@@ -1,13 +1,13 @@
 # BBallBayes system state
 
-**Verified 2026-12-09 UTC.** S05R.01 checkpoint on `model/roster-aware-feasibility` from published `ddfb852`. Checkpoint subject `S05R.01: Assess roster-aware forecasting feasibility`. [Completion record](completed.md#s05r01--roster-aware-architecture-and-data-feasibility)
+**Verified 2026-12-09 UTC.** S05R.02 planning checkpoint on `model/roster-aware-feasibility` from published `cbbf4c5`. Checkpoint subject `S05R.02: Prepare player-box and roster acquisition pilot`. [Completion record](completed.md#s05r02--prepare-the-player-box-roster-and-identity-acquisition-pilot)
 
 | Area | Current state |
 | --- | --- |
-| Model and archive | The owner rejected promotion of `bayes-component-calibration-v1`. All 560 evidence files verified and archived in place with a separate private disposition index. S04 and the paired residual benchmark remain frozen development controls. Compiled float64 HMC retains its research role. [D-03 decision](decisions.md#d-03-through-d-06--open-design-and-release-decisions) |
-| Feasibility | Current captures contain team data only. Player-side coverage, as-of roster snapshots, longitudinal player and coach links, endpoint entitlements and acquisition prices remain unverified. The proposed first audit is roster and player boxes. [Study](docs/ROSTER_AWARE_FEASIBILITY.md) |
-| Verification | Read-only development capture audit, archive integrity and all 111 offline checks passed. D-04 criteria, code and data partitions are preserved. |
-| Synchronization and deployment | The predecessor is verified on GitHub. The new branch is local. Approved Git transport cannot resolve `github.com` for the remote preflight. No deployment. |
-| Active work and release | Study complete. Proposed S05R.02–S05R.05 await separate decisions. Independent qualification and prospective evidence remain pending. Ending year 2026 is protected. |
+| Model and archive | The owner rejected promotion of `bayes-component-calibration-v1`. The 560-file archive and private disposition index remain the archived evidence. S04 and the paired residual benchmark are frozen development controls. Compiled float64 HMC retains its research role. [D-03 decision](decisions.md#d-03-through-d-06--open-design-and-release-decisions) |
+| Roadmap and pilot | Owner approved the phased research roadmap. Proposed pilot covers six teams, six ending years and 1,197 cached team-games, with 98 expected attempts, a 110-attempt cap, 512 MiB private workspace and $0 incremental provider spend if free access suffices. [Pilot](docs/S05R_ACQUISITION_PILOT.md) |
+| Verification and gaps | All 111 offline checks passed. Independent denominator, budget and D-04 pin checks passed. Deployed entitlement, actual project and shared quota, field coverage, identity quality and time-stamped roster evidence remain unverified. |
+| Synchronization and deployment | GitHub branch preflight matched `cbbf4c5`. Approved Git transport is blocked by DNS resolution; local checkpoint retained in a separate clone because the managed checkout blocks Git commit writes. Synchronization is pending. No deployment. |
+| Active work and release | Planning is complete. Pilot authorization is pending. Independent qualification and prospective evidence remain pending. Ending year 2026 is protected. |
 
-**Next action.** Owner reviews the study and decides whether to authorize the scoped roster and player-box data audit.
+**Next action.** Owner decides whether to approve the proposed acquisition budget, scope and field gates.

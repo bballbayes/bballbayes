@@ -79,17 +79,13 @@ S07 or S08 may be advanced before S06 only with separate owner approval. Early p
 
 The owner rejected promotion of `bayes-component-calibration-v1`. The frozen S05.05 evidence is archived and the S04 point control and paired residual probability control are retained. Any successor, independent evaluation, qualification or release requires a separate decision. [Completion record](completed.md#s0505--frozen-outer-development-evaluation) · [Model card](docs/S05_COMPONENT_MODEL_CARD.md)
 
-## S05R — Roster-aware forecasting research (proposed)
+## S05R — Roster-aware forecasting research
 
-S05R.01 completed the [cache-only feasibility study](docs/ROSTER_AWARE_FEASIBILITY.md). The tasks below are proposed for owner review. Independent qualification in S02 and the S06 release gates retain their existing dependencies. Each research step requires separate authority, with no protected access or D-04 changes.
+The owner approved the phased roadmap on 2026-12-09. [Roadmap decision](decisions.md#d-03--roster-aware-research-roadmap) · [Feasibility study](docs/ROSTER_AWARE_FEASIBILITY.md) · [Completed S05R.02 planning](completed.md#s05r02--prepare-the-player-box-roster-and-identity-acquisition-pilot)
 
-### S05R.02 — Audit roster and player-box data
+### S05R.02 pilot execution gate
 
-**Dependencies.** Owner-approved acquisition scope, endpoint entitlement and rights, attempted-call and storage budget, and a positive season allowlist.
-
-**Requirements.** Start with a predeclared sample spanning early development, the portal era and recent development. Measure game and team-season coverage, field and ID completeness, player minute and points reconciliation, dated roster/status availability, and revision lag under cutoff. Test cross-team and cross-season links with reviewed identity examples. Treat lineup and coach records as separately scoped audits.
-
-**Review evidence.** Report per-season coverage against named denominators, linkage failures, missing dates, source rights, tier and measured calls and bytes. Propose field-level gates before expansion. Progress to S05R.03 only with enough reliable as-of continuity evidence and owner approval.
+**Pending owner authorization.** Approve the proposed acquisition scope, field gates, rights, attempted-call and storage ceilings, and positive season allowlist before collecting data. The pilot execution must measure fields, identity linkage, team-level reconciliation, cutoff availability, source rights, missingness, calls and bytes against the predeclared denominators. Acceptance of the pilot evidence and a separate modeling decision govern progression to S05R.03. Independent qualification in S02 and release evaluation in S06 retain their dependencies. [Pilot plan](docs/S05R_ACQUISITION_PILOT.md)
 
 ### S05R.03 — Specify roster-adjusted team ratings
 
