@@ -379,3 +379,23 @@ env -u CBBD_API_KEY python3 tools/check.py
 ```
 
 Keep the dated historical baseline and commitment bounds beside `requests.sqlite3`. Add each new issued request to the ledger before transport, including retries and unmetered attempts. Count reserved rows with missing results as attempts. Reconcile historical counts with the ledger start time so a later cache capture and its ledger entry count once. Keep account charges and outstanding shared commitments separate from project attempts and project commitments. Unknown historical usage and commitments require evidence before the acquisition gate can pass. [Quota gate](docs/S05R_ACQUISITION_PILOT.md#quota-cost-and-private-storage)
+
+### S05R.02 owner-operated initial acquisition
+
+From the checkout containing [scripts/s05r_acquire.py](scripts/s05r_acquire.py), use the existing owner-only ledger directory. It contains the authenticated dashboard reconciliation in dashboard.json, the frozen reference panel and checksum, and the owner-budget.json template. Keep the dashboard and budget evidence outside Git.
+
+Fill in owner-budget.json before acquiring data. Use the current UTC date for owner_reviewed_on_utc. Document the upper bounds for transport failures absent from the dashboard, all other project attempts absent from both the dashboard and the pilot ledger, outstanding project commitments, and outstanding metered commitments across both products. Include any project metered commitments in the shared bound as well. Use dated request logs, job limits and cancellation or schedule evidence to justify the numbers. A zero needs evidence. The routine refresh plan is a planning allocation. Count the portion still committed. Confirm you paused other clients on the shared account, the licensee and active terms, private retention and publication restrictions, the four free-tier core endpoints, and zero additional spending. Keep credentials out of all evidence files. On a partial-run resume with a completed /info entry, also record the currently observed dashboard balance in resume_dashboard_remaining_metered_calls. [Provider terms](https://collegebasketballdata.com/terms) · [Free-tier access](https://collegebasketballdata.com/api-tiers) · [Approved pilot](docs/S05R_ACQUISITION_PILOT.md)
+
+Run the offline gate first. It requires no credential and issues no requests.
+
+    s05r_ledger="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
+    s05r_cache="$HOME/.local/share/bballbayes/cbbd"
+    env -u CBBD_API_KEY python3 -m scripts.s05r_acquire \
+        --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
+
+After the offline gate passes, run the initial acquisition from an owner terminal with CBBD_API_KEY securely supplied in its environment. The command runs the authorized /info check before data retrieval unless that check is already recorded in this pilot ledger. Run it against the same ledger on a resume.
+
+    python3 -m scripts.s05r_acquire --execute \
+        --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
+
+The runner captures the four authorized CBBD endpoints serially. The private ledger counts each reservation before transport, including failures and retries. It preserves three attempts for the separately authorized seven-day sentinel session. The private acquisition manifest and its checksum identify accepted captures, empty responses and saturated originals superseded by the approved split queries. A stop leaves the ledger intact. Only the custodian may review quarantined .pending bodies. University source rights review, supplemental retrieval and qualification use the approved protocol after the initial capture. [Qualification protocol](docs/S05R_ACQUISITION_PILOT.md#qualification-and-reconciliation)

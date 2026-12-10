@@ -1,8 +1,9 @@
 """Run the authorized S05R.02 account check and record its private attempt."""
 
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
+import fcntl
 from http.client import HTTPException, HTTPSConnection
 import json
 import os
@@ -52,6 +53,16 @@ def open_ledger(directory):
         database.close()
         raise
     return database
+
+
+@contextmanager
+def serial_pilot(directory):
+    path = directory / "pilot.lock"
+    descriptor = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "ab") as lock:
+        require_private(path, stat.S_IFREG)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
 
 
 def checked_account(body, now):
@@ -118,11 +129,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger-dir", required=True, type=Path)
     args = parser.parse_args()
-    key = os.environ.get("CBBD_API_KEY", "")
+    key = os.environ.pop("CBBD_API_KEY", "")
     if not key or any(not 33 <= ord(char) <= 126 for char in key):
         parser.exit(1, "No usable CBBD_API_KEY in this process. No attempt issued.\n")
     try:
-        with closing(open_ledger(args.ledger_dir)) as database:
+        root = args.ledger_dir.expanduser().resolve()
+        with closing(open_ledger(root)) as database, serial_pilot(root):
             outcome = check_info(database, key)
     except sqlite3.IntegrityError:
         parser.exit(1, "The quota month already has a reserved S05R.02 /info attempt.\n")
