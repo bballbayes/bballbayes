@@ -352,3 +352,17 @@ python3 tools/check.py
 ```
 
 Retain the private forecast, score and draw packs, audit summaries, and per-mode reliability diagrams. The statistical report applies the original D-04 gates and marks the 24-hour run primary. [Frozen replay protocol](docs/S05_OUTER_EVALUATION_PROTOCOL.md)
+
+### S05R.02 offline panel freeze
+
+Use the pinned development cache and a new output file in a private directory outside Git. The command uses a read-only cache connection and requires no provider credential. Preserve the resulting manifest with its exact cached response versions.
+
+```bash
+umask 077
+s05r_evidence=$(mktemp -d)
+env -u CBBD_API_KEY python3 -m scripts.s05r_freeze_panel \
+    --cache-dir "$HOME/.local/share/bballbayes/cbbd" --output "$s05r_evidence/panel.json"
+env -u CBBD_API_KEY python3 tools/check.py
+```
+
+[Approved pilot](docs/S05R_ACQUISITION_PILOT.md) · [Preflight evidence](docs/S05R_ACQUISITION_PREFLIGHT.md)

@@ -1,0 +1,33 @@
+# S05R.02 acquisition preflight
+
+**Verified 2026-12-10 UTC.** The owner authorized the bounded pilot from published `7a95258`. Preflight froze the revised development panel and stopped at the provider entitlement and headroom gate. Acquisition and qualification remain pending. [Approved protocol](S05R_ACQUISITION_PILOT.md)
+
+## Frozen population
+
+Texas A&M increased the largest team-season from 39 to 40 games. The revised panel covers 1,194 cached final team-games across 36 team-seasons. The exact school-name matches, query parameters, capture hashes, team-game keys and cutoff slots are in the private manifest. It pins 112 cached responses, with 95 used as references and 17 superseded by split windows at the result cap. A second read-only extraction using SQLite JSON joins reproduced all team-game keys, box counts and selected cutoff game IDs.
+
+Each of the 1,194 provider-proxy final sides had one cached team box with points agreeing with the cached schedule. This comparison is internal to CBBD. The 54 slots select 54 distinct games with usable cached tip timestamps. The historical original tip version and availability by cutoff remain unverified. [Panel counts and selection rules](S05R_ACQUISITION_PILOT.md#pilot-panel-and-frozen-denominators)
+
+## Acquisition gate
+
+| Check | Preflight finding |
+| --- | --- |
+| Active published terms | Reviewed Rad Sports Analytics LLC API terms effective August 12, 2026. The terms allow private caching, internal analysis and publication of derived outputs under active authorized access. Raw responses and substantially equivalent records must remain private. [Provider terms](https://collegebasketballdata.com/terms) |
+| Endpoint entitlement | The public tier table includes core API access in the free tier, and the API reference lists the four pilot operations. The authenticated account's active tier and deployed access remain unverified. [Access tiers](https://collegebasketballdata.com/api-tiers) · [Games](https://api.collegebasketballdata.com/api/games) · [Teams](https://api.collegebasketballdata.com/api/teams) · [Recruiting](https://api.collegebasketballdata.com/api/recruiting) |
+| Account quota and reset | The session had no securely available CBBD credential. The authorized unmetered `/info` request was unissued. Balance, reset and outstanding shared basketball and football commitments remain unverified. Require at least 110 available calls plus outstanding shared commitments. [Provider usage guidance](https://api.collegebasketballdata.com/usage-and-access) |
+| Project attempt budget | The cache records 165 successful season-scoped development captures in the quota month. It omits failed attempts and outstanding commitments. A dated ledger or equivalent accounting must establish that used project attempts plus outstanding project commitments are at most 390 before reserving 110 pilot attempts under the 500-attempt project ceiling. [Project budget](GAME_ELIGIBILITY.md#current-season-refresh-budget) |
+| Resources and rights | Zero provider attempts, zero supplemental retrieval, zero new raw bytes and $0 spent. Free private disk exceeded 512 MiB at preflight. Rights for individual university documents remain to be verified before retrieval within the approved limits. |
+
+Player-box and roster coverage, player-row missingness, participant recall, point/minute/foul reconciliation, cross-season identity conflicts, recruiting and portal linkage, and historical as-of roster coverage are **unevaluated**. The cached team-box comparison supplies a reference for later reconciliation. Retrospective capture dates establish availability by receipt and leave original publication and revision times unknown. No qualification result was assigned.
+
+## Seven-day sentinel repeats
+
+All three repeats are pending for a separately initiated session, seven days after their respective initial captures and in the same UTC quota month. The initial captures are pending and the seven-day clock has yet to start.
+
+| Pending request |
+| --- |
+| `/games/players?season=2018&team=Duke` |
+| `/teams/roster?season=2022&team=Gonzaga` |
+| `/recruiting/portal?year=2024` |
+
+Owner review resumes at authenticated entitlement and account quota verification and dated project attempt accounting. The panel and field thresholds are frozen for that review. [Verification command](../README.md#s05r02-offline-panel-freeze)

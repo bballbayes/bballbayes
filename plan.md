@@ -85,7 +85,7 @@ The owner approved the phased roadmap on 2026-12-09. [Roadmap decision](decision
 
 ### S05R.02 pilot execution gate
 
-**Pending owner authorization.** Approve the proposed acquisition scope, field gates, rights, attempted-call and storage ceilings, and positive season allowlist before collecting data. The pilot execution must measure fields, identity linkage, team-level reconciliation, cutoff availability, source rights, missingness, calls and bytes against the predeclared denominators. Acceptance of the pilot evidence and a separate modeling decision govern progression to S05R.03. Independent qualification in S02 and release evaluation in S06 retain their dependencies. [Pilot plan](docs/S05R_ACQUISITION_PILOT.md)
+**Owner authorized. Acquisition stopped at preflight.** The revised panel and qualification gates are frozen. A securely available CBBD credential and dated evidence of account and project headroom are required before collection. The three sentinel repeats remain pending for a separately initiated session after initial capture. The pilot execution must measure fields, identity linkage, team-level reconciliation, cutoff availability, source rights, missingness, calls and bytes against the predeclared denominators. Acceptance of the pilot evidence and a separate modeling decision govern progression to S05R.03. Independent qualification in S02 and release evaluation in S06 retain their dependencies. [Approved pilot](docs/S05R_ACQUISITION_PILOT.md) · [Preflight checkpoint](docs/S05R_ACQUISITION_PREFLIGHT.md)
 
 ### S05R.03 — Specify roster-adjusted team ratings
 
