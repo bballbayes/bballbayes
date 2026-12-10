@@ -31,3 +31,13 @@ All three repeats are pending for a separately initiated session, seven days aft
 | `/recruiting/portal?year=2024` |
 
 Owner review resumes at authenticated entitlement and account quota verification and dated project attempt accounting. The panel and field thresholds are frozen for that review. [Verification command](../README.md#s05r02-offline-panel-freeze)
+
+## Resumed preflight from `e36d470`
+
+**Verified 2026-12-10 UTC.** The owner confirmed a free-tier balance. The execution shell had no usable `CBBD_API_KEY`, and the request command exited before transport. The authenticated balance, entitlement and reset remain unverified. The public tier, active terms and `/info` contract were checked. [Provider terms](https://collegebasketballdata.com/terms) · [Access tiers](https://collegebasketballdata.com/api-tiers) · [Info reference](https://api.collegebasketballdata.com/api/info)
+
+A read-only metadata recount found 56 schedule, 100 team-box and nine team-directory captures for the December development partition. These 165 captures establish a lower bound on project attempts. The private baseline preserves the owner-reported account balance and marks historical failed and unmetered attempts and outstanding commitments as unresolved. The shared account usage can include basketball and football charges and supplies no bound on unmetered project activity. [Project budget](GAME_ELIGIBILITY.md#current-season-refresh-budget)
+
+The 110-attempt reservation leaves 390 attempts for all prior project attempts and outstanding project commitments. The 165 recorded captures leave at most 225 for everything else outside the pilot. Reserving the full 342-call routine plan on top of these captures would exceed the project ceiling by at least 117. The outstanding portion of the routine plan requires dated evidence. The account gate separately requires a fresh balance that covers the 110-attempt reservation and outstanding shared commitments. [Approved quota gate](S05R_ACQUISITION_PILOT.md#quota-cost-and-private-storage)
+
+The private SQLite request ledger reserves attempts before transport and saves the status, byte count, duration and validated quota metadata from `/info`. The dated baseline and the new ledger share a private directory outside Git. The ledger starts with zero issued requests in this session. There are zero supplemental requests, zero new provider captures and $0 in spending. Qualification and the three sentinel repeats remain pending. [Ledger and commands](../README.md#s05r02-private-request-ledger-and-account-check)

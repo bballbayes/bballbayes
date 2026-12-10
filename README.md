@@ -366,3 +366,16 @@ env -u CBBD_API_KEY python3 tools/check.py
 ```
 
 [Approved pilot](docs/S05R_ACQUISITION_PILOT.md) · [Preflight evidence](docs/S05R_ACQUISITION_PREFLIGHT.md)
+
+### S05R.02 private request ledger and account check
+
+Use the same private ledger directory across acquisition sessions. Keep it outside any Git worktree, with an owner-only directory and database. The authorized check reads `CBBD_API_KEY` from the process environment. The command issues one authenticated `GET /info` with no query parameters. The database records the request before transport, so interrupted and failed checks still occupy an attempt. The command stops if a check has already been reserved for this quota month. The key, response body and error text stay out of the database.
+
+```bash
+s05r_ledger="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
+python3 -m scripts.s05r_preflight --ledger-dir "$s05r_ledger"
+env -u CBBD_API_KEY python3 -m unittest discover -s tests -p test_s05r_preflight.py -v
+env -u CBBD_API_KEY python3 tools/check.py
+```
+
+Keep the dated historical baseline and commitment bounds beside `requests.sqlite3`. Add each new issued request to the ledger before transport, including retries and unmetered attempts. Count reserved rows with missing results as attempts. Reconcile historical counts with the ledger start time so a later cache capture and its ledger entry count once. Keep account charges and outstanding shared commitments separate from project attempts and project commitments. Unknown historical usage and commitments require evidence before the acquisition gate can pass. [Quota gate](docs/S05R_ACQUISITION_PILOT.md#quota-cost-and-private-storage)
