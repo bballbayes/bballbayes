@@ -83,9 +83,9 @@ The owner rejected promotion of `bayes-component-calibration-v1`. The frozen S05
 
 The owner approved the phased roadmap on 2026-12-09. [Roadmap decision](decisions.md#d-03--roster-aware-research-roadmap) · [Feasibility study](docs/ROSTER_AWARE_FEASIBILITY.md) · [Completed S05R.02 planning](completed.md#s05r02--prepare-the-player-box-roster-and-identity-acquisition-pilot)
 
-### S05R.02 pilot execution gate
+### S05R.02 owner review and sentinel gate
 
-**Owner authorized. Acquisition stopped at preflight.** The revised panel and qualification gates are frozen. The private ledger, dashboard evidence and owner-operated runner are prepared. The account check requires an environment credential, and dated bounds for unrecorded attempts and outstanding commitments must pass the offline gate before initial acquisition. The three sentinel repeats remain pending for a separately initiated session after initial capture. The pilot execution must measure fields, identity linkage, team-level reconciliation, cutoff availability, source rights, missingness, calls and bytes against the predeclared denominators. Acceptance of the pilot evidence and a separate modeling decision govern progression to S05R.03. Independent qualification in S02 and release evaluation in S06 retain their dependencies. [Approved pilot](docs/S05R_ACQUISITION_PILOT.md) · [Resumed preflight](docs/S05R_ACQUISITION_PREFLIGHT.md#resumed-preflight-from-e36d470)
+The initial acquisition and offline qualification audit are complete. Review the failed minutes and strict as-of gates, the insufficient independent participation and identity evidence, and the recommended deferral of comprehensive player-box and roster acquisition. The original 1,194 team-games, 36 team-seasons and 54 cutoff slots still govern remediation. The three sentinel repeats remain pending for a separately initiated session and must follow the original interval and quota-month rules. S05R.03 requires an explicit owner decision after reviewing qualification evidence. [Qualification results](docs/S05R_QUALIFICATION_RESULTS.md) · [Approved protocol](docs/S05R_ACQUISITION_PILOT.md)
 
 ### Historical acquisition work packages
 

@@ -402,3 +402,17 @@ The runner captures the four authorized CBBD endpoints serially. The private led
 
 
 For broader acquisition, use the [Tier 6 strategy and review gates](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md). Preserve pre-upgrade dashboard versions. Store the current tier, advertised limit and dated available balance separately from historical endpoint counts. The runner counts other jobs already reserved in the same private SQLite ledger toward the project ceiling. Keep owner attestation bounds exclusive of rows counted in the dashboard tally or request ledger.
+
+
+### S05R.02 offline qualification
+
+Run against the original authenticated acquisition workspace and pinned read-only CBBD cache. Use a new output filename in the private ledger directory. The command verifies the acquisition manifest, raw capture hashes and exact reference versions before analysis. It requires no key and issues no provider requests.
+
+    s05r_ledger="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
+    s05r_cache="$HOME/.local/share/bballbayes/cbbd"
+    env -u CBBD_API_KEY python3 -m scripts.s05r_qualify \
+        --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache" \
+        --output "$s05r_ledger/qualification-replay.json"
+    env -u CBBD_API_KEY python3 tools/check.py
+
+The private output contains program, season, era, exception and cutoff aggregates. Keep it with the acquisition evidence. The public summary conveys the measured gates and independent evidence gaps. [Qualification results](docs/S05R_QUALIFICATION_RESULTS.md)
