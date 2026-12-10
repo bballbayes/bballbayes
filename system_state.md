@@ -1,13 +1,13 @@
 # BBallBayes system state
 
-**Verified 2026-12-10 UTC.** S05R.02 owner-operated acquisition runner checkpoint on `model/roster-aware-feasibility`. Checkpoint subject `S05R.02: Prepare gated owner acquisition runner`. [Resumed preflight](docs/S05R_ACQUISITION_PREFLIGHT.md#resumed-preflight-from-e36d470)
+**Verified 2026-12-10 UTC.** Tier 6 acquisition strategy checkpoint on model/roster-aware-feasibility, based on published 5d76ecb. Checkpoint subject S05R.02: Adopt Tier 6 acquisition budget and historical strategy. [Acquisition strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md)
 
 | Area | Current state |
 | --- | --- |
-| Model and archive | The owner rejected promotion of `bayes-component-calibration-v1`. The archive remains the evaluation evidence. S04 and the paired residual benchmark remain frozen development controls. Compiled float64 HMC retains its research role. [D-03 decision](decisions.md#d-03-through-d-06--open-design-and-release-decisions) |
-| Pilot scope | The owner approved the qualification gates, Texas A&M panel and bounded rights-cleared university supplementation. Frozen denominators contain 1,194 final team-games, 36 team-seasons and 54 focal cutoff slots. The caps are 110 attempts, 512 MiB and $0. [Approved pilot](docs/S05R_ACQUISITION_PILOT.md) |
-| Verification and blockers | The frozen manifest reproduced byte-for-byte. The private ledger contains the owner dashboard evidence and the runner refuses acquisition while the budget attestation is incomplete. No requests were issued. Unrecorded prior attempts and outstanding commitments still need dated bounds. Acquisition, qualification and three sentinel repeats are pending. |
-| Synchronization and deployment | The original Git metadata was read-only during final staging. The local checkpoint is retained in a separate private single-branch checkout. The GitHub connector verified that the designated branch still points to `e36d470`. Git transport failed to resolve `github.com` during the resumed preflight. Synchronization requires the approved single-ref fast-forward push. No deployment. |
-| Release | Independent qualification and prospective evidence remain pending. D-04 remains pinned. Ending year 2026 is protected. |
+| Account and operations | The owner approved Tier 6 at $30/month and a 400,000-attempt project ceiling subject to verified shared availability. Historical attempts remain in the private reconciliation. The 342-call routine plan and existing job caps still apply. [D-02 policy](decisions.md#d-02--forecast-eligibility-timing-and-corrections) |
+| Pilot | The unchanged six-program panel is the first schema and integrity test. The updated runner verifies the reviewed account tier, project and shared headroom, counts all attempts and paces serial requests. Pilot acquisitions, qualification and three separately authorized sentinel repeats remain pending. |
+| Historical and prospective work | Endpoint- and season-level acquisition estimates, source gaps and an older-era comparison are ready for owner review. Bulk acquisition, pre-2017 access, prospective activation and live research require separate approval. |
+| Controls and release | S04, its as-issued forecasts, the paired residual control and the compiled float64 HMC research reference are preserved. D-04 remains pinned. Ending year 2026 remains protected. Independent qualification and prospective evidence remain pending. |
+| Synchronization and deployment | GitHub confirmed the published starting point at 5d76ecb. The shell could not resolve github.com for Git transport. Publication requires the approved single-ref fast-forward push. No deployment. |
 
-**Next action.** Complete the owner budget attestation with dated evidence and run the offline gate before using the owner terminal command.
+**Next action.** Owner reviews the proposed historical work packages, independent-data requirements and prospective scope before authorizing further acquisition.

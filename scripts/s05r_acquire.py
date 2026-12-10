@@ -20,12 +20,15 @@ from urllib.parse import quote, urlencode
 from scripts.cbbd_cache import CacheError, CbbdCache, canonical_json, require_private
 from scripts.check_cbbd_coverage import API_HOST, MILLISECOND, valid_id
 from scripts.s05r_freeze_panel import PANEL, SEASONS, freeze
-from scripts.s05r_preflight import check_info, open_ledger, serial_pilot
+from scripts.s05r_preflight import (
+    PROJECT_ATTEMPT_LIMIT, check_info, check_remaining_header, checked_tier, next_reset,
+    open_ledger, other_ledger_attempts, serial_pilot,
+)
 
 
 WORK_PACKAGE = "S05R.02"
 PILOT_LIMIT = 110
-PROJECT_LIMIT = 500
+MIN_REQUEST_INTERVAL = 1.0
 SENTINELS = 3
 MIB = 1024**2
 BODY_LIMIT = 16 * MIB
@@ -46,12 +49,6 @@ class Stop(Exception):
 
 def utc_now():
     return datetime.now(timezone.utc)
-
-
-def next_reset(now):
-    return (now.replace(day=28) + timedelta(days=4)).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0,
-    )
 
 
 def plan():
@@ -91,40 +88,41 @@ def bound(mapping, field):
     return value
 
 
-def budget(dashboard, attestation, now):
+def budget(dashboard, attestation, now, *, other_attempts):
     if not isinstance(dashboard, dict) or not isinstance(attestation, dict):
         raise Stop("Budget evidence must be JSON objects.")
     snapshot = dashboard.get("snapshot_date_utc", "")
-    if (dashboard.get("tier") != "Free" or dashboard.get("monthly_limit") != 1000
-            or dashboard.get("quota_month_utc") != now.strftime("%Y-%m")
+    checked_tier(dashboard.get("tier"), dashboard.get("monthly_limit"))
+    if (dashboard.get("quota_month_utc") != now.strftime("%Y-%m")
             or datetime.strptime(snapshot, "%Y-%m-%d").date() > now.date()
             or snapshot[:7] != now.strftime("%Y-%m")):
-        raise Stop("Dashboard evidence must identify the active free tier and current UTC quota month.")
+        raise Stop("Dashboard evidence must identify the active tier and current UTC quota month.")
     recorded = bound(dashboard, "recorded_project_attempts")
     metered = bound(dashboard, "remaining_metered_calls")
     counts = dashboard["recorded_calls_by_endpoint"]
-    if (any(type(value) is not int or value < 0 for value in counts.values())
-            or sum(counts.values()) != recorded or 1000 - metered != recorded - counts.get("/info", 0)):
-        raise Stop("Dashboard metered balance and endpoint counts do not reconcile.")
+    if (not isinstance(counts, dict) or any(type(value) is not int or value < 0 for value in counts.values())
+            or sum(counts.values()) != recorded or metered > dashboard["monthly_limit"]):
+        raise Stop("Dashboard attempt counts or metered balance are inconsistent.")
+    # A change of tier can change the allocated balance without erasing usage history.
 
     if (attestation.get("quota_month_utc") != dashboard["quota_month_utc"]
             or attestation.get("dashboard_snapshot_date_utc") != snapshot
             or attestation.get("owner_reviewed_on_utc") != now.date().isoformat()):
         raise Stop("Owner budget and rights evidence must be dated today and reference this dashboard.")
     extra = bound(attestation, "unrecorded_transport_failures_upper_bound")
-    extra += bound(attestation, "other_attempts_outside_dashboard_and_pilot_ledger_upper_bound")
+    extra += bound(attestation, "other_attempts_outside_dashboard_and_request_ledger_upper_bound")
     project = bound(attestation, "outstanding_project_commitments_upper_bound")
     shared = bound(attestation, "outstanding_shared_metered_commitments_upper_bound")
-    if recorded + extra + project + PILOT_LIMIT > PROJECT_LIMIT:
+    if recorded + extra + other_attempts + project + PILOT_LIMIT > PROJECT_ATTEMPT_LIMIT:
         raise Stop("The 110-attempt pilot reservation would exceed the project ceiling.")
     if metered < shared + PILOT_LIMIT:
         raise Stop("The dashboard balance cannot cover the pilot and shared commitments.")
     if (attestation.get("terms_effective_date") != RIGHTS_VERSION
-            or attestation.get("free_core_endpoints_confirmed") is not True
+            or attestation.get("core_endpoints_confirmed") is not True
             or attestation.get("other_account_clients_paused_during_run") is not True
             or type(attestation.get("additional_spend_usd")) is not int
             or attestation["additional_spend_usd"] != 0):
-        raise Stop("Confirm current provider rights, free core entitlement, exclusive use and zero spend.")
+        raise Stop("Confirm current provider rights, core entitlement, exclusive use and zero incremental job spending.")
     for field in ("attempts_and_commitments_evidence", "licensee", "rights_and_limits_evidence"):
         value = attestation.get(field)
         if not isinstance(value, str) or not value.strip():
@@ -228,15 +226,6 @@ def parse_time(value):
     return stamp if stamp.tzinfo is not None else None
 
 
-def quota_header(response):
-    value = response.getheader("X-CallLimit-Remaining")
-    if value is None:
-        return None
-    if value.isascii() and value.isdecimal() and len(value) <= 4 and int(value) <= 1000:
-        return int(value)
-    raise Stop("Unexpected shared quota header.")
-
-
 def capture_body(response, path, result, deadline, key):
     length = response.length
     if (response.getheader("Content-Encoding", "identity").lower() != "identity"
@@ -270,7 +259,7 @@ def capture_body(response, path, result, deadline, key):
     return digest.hexdigest()
 
 
-def request_data(db, root, raw, endpoint, params, key, ids, remaining, reset, evidence_hash):
+def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, reset, evidence_hash):
     now = utc_now()
     if now + timedelta(days=7) >= reset:
         raise Stop("Too late in this UTC quota month to preserve the sentinel interval.")
@@ -297,7 +286,7 @@ def request_data(db, root, raw, endpoint, params, key, ids, remaining, reset, ev
             })
             response = connection.getresponse()
             result["status"] = status = response.status
-            quota = quota_header(response)
+            quota = check_remaining_header(response.getheader("X-CallLimit-Remaining"), limit)
             result["remaining_header"] = quota
             reset_header = response.getheader("X-CallLimit-Reset")
             if reset_header is not None:
@@ -421,9 +410,11 @@ def preserve_evidence(root, dashboard, owner):
 
 def run(db, root, key, ids, panel_hash, dashboard, owner, *, execute):
     now = utc_now()
-    shared, dashboard_remaining, undocumented = budget(dashboard, owner, now)
-    reset_expected = next_reset(now)
     month = now.strftime("%Y-%m")
+    other_attempts = other_ledger_attempts(db, month)
+    shared, dashboard_remaining, undocumented = budget(dashboard, owner, now, other_attempts=other_attempts)
+    lowest_reconciled_balance = dashboard_remaining - undocumented - other_attempts
+    reset_expected = next_reset(now)
     if now + timedelta(days=7) >= reset_expected:
         raise Stop("The current quota month cannot accommodate the seven-day interval.")
     raw = root / "raw"
@@ -451,10 +442,6 @@ def run(db, root, key, ids, panel_hash, dashboard, owner, *, execute):
         if check_info(db, key) != "verified":
             raise Stop("Authenticated /info failed. Inspect the private ledger.")
         count, balance, reset, history = request_history(db, month)
-        if not dashboard_remaining - undocumented <= balance <= dashboard_remaining:
-            raise Stop("Authenticated account usage differs from reconciled dashboard evidence.")
-        if balance < shared + PILOT_LIMIT:
-            raise Stop("Authenticated shared quota does not cover the full reservation.")
     if reset != reset_expected or balance is None:
         raise Stop("The authenticated reset or quota is inconsistent.")
     # The initial authenticated balance must pass on every invocation, including resumes.
@@ -462,9 +449,13 @@ def run(db, root, key, ids, panel_hash, dashboard, owner, *, execute):
         "SELECT result_json FROM requests WHERE work_package = ? AND endpoint = '/info'",
         (WORK_PACKAGE,),
     ).fetchone()[0])
-    initial_balance = info["account"]["remaining_calls"]
+    account = info["account"]
+    limit = account["monthly_limit"]
+    if account["tier"] != dashboard["tier"] or limit != dashboard["monthly_limit"]:
+        raise Stop("Authenticated tier or advertised limit differs from the dashboard.")
+    initial_balance = account["remaining_calls"]
     if (initial_balance < shared + PILOT_LIMIT
-            or not dashboard_remaining - undocumented <= initial_balance <= dashboard_remaining):
+            or not lowest_reconciled_balance <= initial_balance <= dashboard_remaining):
         raise Stop("Authenticated balance is outside the approved reconciliation.")
     while queue:
         if count + len(queue) + SENTINELS > PILOT_LIMIT:
@@ -473,9 +464,8 @@ def run(db, root, key, ids, panel_hash, dashboard, owner, *, execute):
             raise Stop("Shared quota cannot cover the remaining pilot reservation.")
         endpoint, params = queue[0]
         prior = history.get((endpoint, canonical_json(params)), [])
-        if prior:
-            time.sleep(2)
-        result = request_data(db, root, raw, endpoint, params, key, ids, balance, reset, evidence_hash)
+        time.sleep(2 if prior else MIN_REQUEST_INTERVAL)
+        result = request_data(db, root, raw, endpoint, params, key, ids, balance, limit, reset, evidence_hash)
         if result["outcome"] not in ("accepted", "saturated", "transient"):
             raise Stop("Acquisition halted on a response or transport stop. Review the private ledger.")
         count, balance, _, history = request_history(db, month)
@@ -536,7 +526,8 @@ def main():
             dashboard = json.loads(read_private(root / "dashboard.json"))
             owner = json.loads(read_private(root / "owner-budget.json"))
             # Avoid inspecting the reference cache until the documented offline gate passes.
-            budget(dashboard, owner, utc_now())
+            now = utc_now()
+            budget(dashboard, owner, now, other_attempts=other_ledger_attempts(db, now.strftime("%Y-%m")))
             panel_hash, ids = verify_panel(root, args.cache_dir)
             pending = run(db, root, key, ids, panel_hash, dashboard, owner, execute=args.execute)
     except Stop as error:

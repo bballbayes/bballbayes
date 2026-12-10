@@ -80,12 +80,12 @@ Use a single server-side worker and date-window requests during active competiti
 | Correction sweep (both game endpoints) | Weekly, days 28 through 7 before the sweep, in three 7-day windows per endpoint | 30 |
 | Season team list (`/teams`) | At season setup and at most one additional monthly refresh | 2 |
 | **Routine subtotal** | | **342** |
-| Targeted checks, cap splits, and bounded retries | Shared reserve inside the project ceiling | 158 |
-| **Project ceiling** | Count attempted requests conservatively | **500** |
+| Targeted checks, cap splits, and bounded retries | Set a reserve within each authorized job allowance | Job-specific |
+| **Project ceiling** | Count attempts and outstanding reservations across jobs and verify shared availability | **400,000** |
 
 The busiest cached 21-day schedule window had 1,352 rows. The busiest 7-day schedule and team-box windows had 532 and 1,064 rows, respectively. These are maxima over sliding UTC windows by recorded start, counting both boundaries. They were below the existing 3,000-row split trigger. Actual response behavior and correction latency need prospective measurement.
 
-The project ceiling leaves 500 of the account's 1,000 monthly calls for other use if no other usage has occurred. Use the shared account balance when it is more restrictive. At the effective limit, pause and serve stored data subject to the freshness rule. Prioritize upcoming game status and recent final boxes over older audits and report deferred windows. Count failed attempts and split requests against the project ceiling. Reconcile against the provider-reported remaining quota and stop on quota exhaustion until reset. [Quota and split policy](DATA_SOURCES.md#free-tier-quota-and-rate-limits) · [Cached window behavior](../README.md#cbbd-coverage-diagnostic)
+The 342-call routine plan remains the operating baseline while prospective changes are reviewed. Reserve each job's cap and use the shared-account balance whenever it is more restrictive than the project ceiling. Count failed, unmetered and split requests. At the effective limit, pause and serve stored data subject to the freshness rule. Prioritize upcoming status and recent final boxes over older audits. [Tier 6 acquisition strategy](CBBD_TIER6_ACQUISITION_STRATEGY.md#account-rights-and-request-controls) · [Quota and split policy](DATA_SOURCES.md#account-quota-and-rate-limits)
 
 ## Schedule changes and statistical corrections
 
@@ -97,6 +97,6 @@ The retrospective schedule snapshot had 1,031 canceled, 16 postponed, and 566 sc
 
 ## Approved policies and remaining work
 
-The owner approved the 60-minute input cutoff, 30-minute publication deadline, and four-hour schedule freshness limit. Approval also covers the six-hour retrospective-only completion proxy and its exceptions, the 24-hour default reporting delay with 12- and 48-hour sensitivity runs, the refresh cadence and 500-attempt project ceiling, and the schedule change and correction policies above.
+The owner approved the 60-minute input cutoff, 30-minute publication deadline, and four-hour schedule freshness limit. Approval also covers the six-hour retrospective-only completion proxy and its exceptions, the 24-hour default reporting delay with 12- and 48-hour sensitivity runs, the refresh cadence and the schedule change and correction policies above. The later D-02 budget revision approves the 400,000-attempt ceiling and preserves the routine cadence. [Decision](../decisions.md#d-02--forecast-eligibility-timing-and-corrections)
 
 Complete the membership and countability review, the mixed-division comparison, and the model's required-input policy under D-03. Freeze the selected training policy and evaluation protocol before opening the 2025–26 holdout.

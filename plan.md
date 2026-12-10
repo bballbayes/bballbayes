@@ -87,6 +87,10 @@ The owner approved the phased roadmap on 2026-12-09. [Roadmap decision](decision
 
 **Owner authorized. Acquisition stopped at preflight.** The revised panel and qualification gates are frozen. The private ledger, dashboard evidence and owner-operated runner are prepared. The account check requires an environment credential, and dated bounds for unrecorded attempts and outstanding commitments must pass the offline gate before initial acquisition. The three sentinel repeats remain pending for a separately initiated session after initial capture. The pilot execution must measure fields, identity linkage, team-level reconciliation, cutoff availability, source rights, missingness, calls and bytes against the predeclared denominators. Acceptance of the pilot evidence and a separate modeling decision govern progression to S05R.03. Independent qualification in S02 and release evaluation in S06 retain their dependencies. [Approved pilot](docs/S05R_ACQUISITION_PILOT.md) · [Resumed preflight](docs/S05R_ACQUISITION_PREFLIGHT.md#resumed-preflight-from-e36d470)
 
+### Historical acquisition work packages
+
+**Review gate.** The [Tier 6 strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md) proposes comprehensive acquisition in positive 2017–2025 development partitions. The six-program pilot tests schema, identities and integrity before a separate authorization for wider jobs. Advance player boxes and roster editions first, then mobility and daily ratings, then plays and shot coordinates, then modern substitutions and lineups. Before each job, freeze permissions, queries, storage, account and job caps, expected coverage and fallback rules. Start pre-2017 work with a separately approved 2014–2016 evidence and training-history comparison. The approved model training range and controls stay in force until review. No bulk execution is authorized by this plan.
+
 ### S05R.03 — Specify roster-adjusted team ratings
 
 **Dependencies.** Accepted S05R.02 evidence and a separate D-03 specification and execution decision.
@@ -145,9 +149,11 @@ The owner approved the phased roadmap on 2026-12-09. [Roadmap decision](decision
 
 **Dependencies.** S01–S03 data interfaces and approved D-02 budget. Actual retrieval requires separate permission.
 
-**Requirements.** Implement bounded server-side retrieval with quota accounting (342 planned routine calls/31 days; 500 attempts/month ceiling), `/info` checks, retry/backoff, checkpoint recovery, immutable capture versions and private storage. Dry-run by default, synthetic/recorded approved fixtures for tests. No hardcoded key. Account for shared basketball/football allowance and existing usage.
+**Requirements.** Implement bounded server-side retrieval with quota accounting (342 planned routine calls/31 days; 400,000 project attempts/month ceiling subject to shared availability), `/info` checks, retry/backoff, checkpoint recovery, immutable capture versions and private storage. Dry-run by default, synthetic/recorded approved fixtures for tests. No hardcoded key. Account for shared basketball/football allowance and existing usage.
 
 **Acceptance checks.** Simulated HTTP 429s, partial failure, duplicate refreshes and quota exhaustion; retry attempts count; no cap exceedance; credentials redacted, no network in tests. Explicit owner approval required for actual network execution.
+
+A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
 ### S07.02 — Freeze forecasts and handle corrections
 

@@ -10,10 +10,10 @@ from scripts.s05r_preflight import check_info, checked_account, open_ledger
 
 
 class AccountCheckTest(unittest.TestCase):
-    def test_only_expected_free_account_and_current_reset_are_accepted(self):
+    def test_known_account_contract_and_current_reset(self):
         now = datetime(2025, 12, 10, tzinfo=timezone.utc)
         account = {
-            "tierName": "Free", "monthlyLimit": 1000, "remainingCalls": 810,
+            "tierName": "Free", "patronLevel": 0, "monthlyLimit": 1000, "remainingCalls": 810,
             "usedCalls": 190, "sharedPool": True, "products": ["cfb", "cbb"],
             "resetAt": "2026-01-01T00:00:00.000Z",
         }
@@ -21,7 +21,7 @@ class AccountCheckTest(unittest.TestCase):
         self.assertEqual(result["remaining_calls"], 810)
         self.assertEqual(result["reset_at_utc"], "2026-01-01T00:00:00+00:00")
         for change in ({"usedCalls": 189}, {"tierName": "Admin"}, {"products": ["cfb"]},
-                       {"resetAt": "2025-12-01T00:00:00Z"}):
+                       {"resetAt": "2025-12-01T00:00:00Z"}, {"patronLevel": 6}, {"monthlyLimit": 500000}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 checked_account(json.dumps(account | change), now)
 
@@ -63,6 +63,7 @@ class AccountCheckTest(unittest.TestCase):
             response.read.assert_not_called()
             result = json.loads(database.execute("SELECT result_json FROM requests").fetchone()[0])
             self.assertEqual((result["status"], result["remaining_header"]), (403, 810))
+            self.assertNotIn("account", result)
 
     def test_success_persists_only_validated_account_fields(self):
         with tempfile.TemporaryDirectory() as raw_dir:
@@ -72,7 +73,7 @@ class AccountCheckTest(unittest.TestCase):
             response = MagicMock(status=200)
             response.getheader.return_value = "810"
             response.read.return_value = json.dumps({
-                "tierName": "Free", "monthlyLimit": 1000, "remainingCalls": 810,
+                "tierName": "Free", "patronLevel": 0, "monthlyLimit": 1000, "remainingCalls": 810,
                 "usedCalls": 190, "sharedPool": True, "products": ["cfb", "cbb"],
                 "resetAt": "2026-01-01T00:00:00.000Z", "unexpected": "synthetic-value",
             }).encode()

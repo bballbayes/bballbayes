@@ -15,20 +15,20 @@ from scripts.s05r_preflight import open_ledger
 
 NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
 DASHBOARD = {
-    "tier": "Free", "monthly_limit": 1000, "quota_month_utc": "2026-12",
+    "tier": "Tier 6", "monthly_limit": 500000, "quota_month_utc": "2026-12",
     "snapshot_date_utc": "2026-12-08", "recorded_project_attempts": 210,
-    "remaining_metered_calls": 792,
+    "remaining_metered_calls": 499990,
     "recorded_calls_by_endpoint": {"/games": 76, "/games/teams": 120, "/teams": 12, "/info": 2},
 }
 ATTESTATION = {
     "quota_month_utc": "2026-12", "dashboard_snapshot_date_utc": "2026-12-08",
     "owner_reviewed_on_utc": "2026-12-10", "unrecorded_transport_failures_upper_bound": 3,
-    "other_attempts_outside_dashboard_and_pilot_ledger_upper_bound": 2,
-    "outstanding_project_commitments_upper_bound": 175,
-    "outstanding_shared_metered_commitments_upper_bound": 682,
+    "other_attempts_outside_dashboard_and_request_ledger_upper_bound": 2,
+    "outstanding_project_commitments_upper_bound": 399675,
+    "outstanding_shared_metered_commitments_upper_bound": 499880,
     "attempts_and_commitments_evidence": "Synthetic records", "licensee": "Fixture",
     "rights_and_limits_evidence": "Synthetic review", "terms_effective_date": "2026-08-12",
-    "free_core_endpoints_confirmed": True, "other_account_clients_paused_during_run": True,
+    "core_endpoints_confirmed": True, "other_account_clients_paused_during_run": True,
     "additional_spend_usd": 0,
 }
 
@@ -73,14 +73,15 @@ class AcquisitionTest(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer synthetic-bearer-token")
         self.attempts.append(target)
         account = {
-            "tierName": "Free", "monthlyLimit": 1000, "remainingCalls": 792, "usedCalls": 208,
+            "tierName": "Tier 6", "patronLevel": 6, "monthlyLimit": 500000,
+            "remainingCalls": 499990, "usedCalls": 10,
             "sharedPool": True, "products": ["cfb", "cbb"], "resetAt": "2027-01-01T00:00:00Z",
         }
         if target == "/info":
-            return Response(account, 200, 792)
+            return Response(account, 200, 499990)
         status, payload = (self.data_responses[target].pop(0)
                            if self.data_responses.get(target) else (200, []))
-        return Response(payload, status, 792 - (len(self.attempts) - 1))
+        return Response(payload, status, 499990 - (len(self.attempts) - 1))
 
     def execute(self, attestation=ATTESTATION, *, live=True):
         with patch("scripts.s05r_acquire.utc_now", return_value=NOW):
@@ -99,12 +100,12 @@ class AcquisitionTest(unittest.TestCase):
                     return acquire.run(*self.inputs, attestation, execute=live)
 
     def test_budget_requires_amounts_and_rejects_one_attempt_over(self):
-        self.assertEqual(acquire.budget(DASHBOARD, ATTESTATION, NOW), (682, 792, 5))
+        self.assertEqual(acquire.budget(DASHBOARD, ATTESTATION, NOW, other_attempts=0), (499880, 499990, 5))
         for update in (
             {"unrecorded_transport_failures_upper_bound": None},
-            {"other_attempts_outside_dashboard_and_pilot_ledger_upper_bound": True},
-            {"outstanding_project_commitments_upper_bound": 176},
-            {"outstanding_shared_metered_commitments_upper_bound": 683},
+            {"other_attempts_outside_dashboard_and_request_ledger_upper_bound": True},
+            {"outstanding_project_commitments_upper_bound": 399676},
+            {"outstanding_shared_metered_commitments_upper_bound": 499881},
         ):
             with self.subTest(update=update), self.assertRaises(acquire.Stop):
                 self.execute(ATTESTATION | update)
@@ -189,3 +190,26 @@ class AcquisitionTest(unittest.TestCase):
         self.assertEqual(
             acquire.response_rows(acquire.PORTAL, {"year": 2024}, {}, json.dumps(rows)), 1001
         )
+
+    def test_other_jobs_reserve_attempts_before_pilot_transport(self):
+        with self.database:
+            self.database.executemany(
+                "INSERT INTO requests(quota_month, work_package, endpoint, params_json, metered, "
+                "started_at_utc) VALUES (?, 'other job', '/info', '{}', 0, ?)",
+                [("2026-11", NOW.isoformat()), ("2026-12", NOW.isoformat())],
+            )
+        with self.assertRaisesRegex(acquire.Stop, "project ceiling"):
+            self.execute()
+        self.assertEqual(self.attempts, [])
+        self.assertEqual(self.execute(
+            ATTESTATION | {"outstanding_project_commitments_upper_bound": 399674},
+            live=False,
+        ), 94)
+
+    def test_valid_status_from_a_different_tier_blocks_data_requests(self):
+        self.inputs = (*self.inputs[:-1], DASHBOARD | {
+            "tier": "Tier 5", "monthly_limit": 200000, "remaining_metered_calls": 199990,
+        })
+        with self.assertRaisesRegex(acquire.Stop, "tier or advertised limit"):
+            self.execute(ATTESTATION | {"outstanding_shared_metered_commitments_upper_bound": 0})
+        self.assertEqual(self.attempts, ["/info"])

@@ -16,6 +16,19 @@ from scripts.cbbd_cache import CacheError, canonical_json, require_private
 from scripts.check_cbbd_coverage import API_HOST
 
 
+PROJECT_ATTEMPT_LIMIT = 400_000
+ACCOUNT_TIERS = {
+    "Free": (0, 1_000),
+    "Academic": (0, 3_000),
+    "Tier 1": (1, 5_000),
+    "Tier 2": (2, 30_000),
+    "Tier 3": (3, 75_000),
+    "Tier 4": (4, 125_000),
+    "Tier 5": (5, 200_000),
+    "Tier 6": (6, 500_000),
+}
+
+
 LEDGER_SCHEMA = """
 CREATE TABLE IF NOT EXISTS requests (
     id INTEGER PRIMARY KEY,
@@ -27,6 +40,7 @@ CREATE TABLE IF NOT EXISTS requests (
     started_at_utc TEXT NOT NULL,
     result_json TEXT
 );
+CREATE INDEX IF NOT EXISTS requests_month_package ON requests(quota_month, work_package);
 CREATE UNIQUE INDEX IF NOT EXISTS one_initial_status_check
     ON requests(quota_month, work_package) WHERE endpoint = '/info';
 """
@@ -65,23 +79,54 @@ def serial_pilot(directory):
         yield
 
 
+def checked_tier(tier, limit):
+    if not isinstance(tier, str) or type(limit) is not int:
+        raise ValueError("Unexpected provider tier or advertised allowance.")
+    contract = ACCOUNT_TIERS.get(tier)
+    if contract is None or contract[1] != limit:
+        raise ValueError("Unexpected provider tier or advertised allowance.")
+    return contract[0]
+
+
+def check_remaining_header(value, limit):
+    if value is None:
+        return None
+    if value.isascii() and value.isdecimal() and len(value) <= len(str(limit)):
+        remaining = int(value)
+        if remaining <= limit:
+            return remaining
+    raise ValueError("Unexpected provider quota header.")
+
+
+def other_ledger_attempts(database, month):
+    return database.execute(
+        "SELECT count(*) FROM requests WHERE quota_month = ? AND work_package <> 'S05R.02'",
+        (month,),
+    ).fetchone()[0]
+
+
+def next_reset(now):
+    return (now.replace(day=28) + timedelta(days=4)).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0,
+    )
+
+
 def checked_account(body, now):
     account = json.loads(body)
     if not isinstance(account, dict):
         raise ValueError
     reset = datetime.fromisoformat(account["resetAt"].replace("Z", "+00:00"))
-    expected_reset = (now.replace(day=28) + timedelta(days=4)).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0,
-    )
+    tier, limit, level = account["tierName"], account["monthlyLimit"], account["patronLevel"]
+    expected_level = checked_tier(tier, limit)
     remaining, used, products = account["remainingCalls"], account["usedCalls"], account["products"]
-    if (account["tierName"] != "Free" or account["monthlyLimit"] != 1000
+    if (type(level) is not int or level != expected_level
             or account["sharedPool"] is not True or not isinstance(products, list)
             or len(products) != 2 or "cfb" not in products or "cbb" not in products
             or type(remaining) is not int or type(used) is not int
-            or not 0 <= remaining <= 1000 or used + remaining != 1000
-            or reset != expected_reset):
+            or not 0 <= remaining <= limit or used + remaining != limit
+            or reset != next_reset(now)):
         raise ValueError
-    return {"tier": "Free", "monthly_limit": 1000, "shared_pool": True,
+    return {"tier": tier, "patron_level": level, "monthly_limit": limit, "shared_pool": True,
             "used_calls": used, "remaining_calls": remaining, "reset_at_utc": reset.isoformat()}
 
 
@@ -103,19 +148,25 @@ def check_info(database, key):
             })
             response = connection.getresponse()
             result["status"] = response.status
-            remaining = response.getheader("X-CallLimit-Remaining", "")
-            if remaining.isascii() and remaining.isdecimal() and len(remaining) <= 4:
-                result["remaining_header"] = int(remaining)
             if response.status != 200:
                 result["outcome"] = "http_failure"
+                result["remaining_header"] = check_remaining_header(
+                    response.getheader("X-CallLimit-Remaining"),
+                    max(limit for _, limit in ACCOUNT_TIERS.values()),
+                )
             else:
                 limit = 16 * 1024 * 1024
                 body = response.read(limit + 1)
                 result["body_bytes"] = len(body)
                 result["outcome"] = "unexpected_account_or_schema"
                 if len(body) <= limit:
-                    result["account"] = checked_account(body, now)
-                    result["outcome"] = "verified"
+                    account = checked_account(body, now)
+                    header = check_remaining_header(
+                        response.getheader("X-CallLimit-Remaining"), account["monthly_limit"],
+                    )
+                    if header is not None and header != account["remaining_calls"]:
+                        raise ValueError
+                    result.update(account=account, remaining_header=header, outcome="verified")
     except (OSError, HTTPException, ValueError, KeyError, AttributeError, RecursionError):
         pass
     result["duration_ms"] = round((time.monotonic() - started) * 1000)
@@ -132,13 +183,22 @@ def main():
     key = os.environ.pop("CBBD_API_KEY", "")
     if not key or any(not 33 <= ord(char) <= 126 for char in key):
         parser.exit(1, "No usable CBBD_API_KEY in this process. No attempt issued.\n")
+    from scripts.s05r_acquire import Stop, budget, read_private
+
     try:
         root = args.ledger_dir.expanduser().resolve()
         with closing(open_ledger(root)) as database, serial_pilot(root):
+            now = datetime.now(timezone.utc)
+            dashboard = json.loads(read_private(root / "dashboard.json"))
+            owner = json.loads(read_private(root / "owner-budget.json"))
+            budget(dashboard, owner, now,
+                   other_attempts=other_ledger_attempts(database, now.strftime("%Y-%m")))
             outcome = check_info(database, key)
+    except Stop as error:
+        parser.exit(1, f"S05R.02 stopped. {error}\n")
     except sqlite3.IntegrityError:
         parser.exit(1, "The quota month already has a reserved S05R.02 /info attempt.\n")
-    except (OSError, CacheError, sqlite3.Error):
+    except (OSError, CacheError, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
         parser.exit(1, "Private ledger unavailable or unwritable. Inspect it before resuming.\n")
     print(f"S05R.02 /info outcome: {outcome}. Details are in the private ledger.")
     return 0 if outcome == "verified" else 1

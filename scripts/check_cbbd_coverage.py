@@ -22,7 +22,7 @@ else:
 
 
 FIRST_SEASON = 2017
-LAST_SEASON = 2026
+LAST_SEASON = DEVELOPMENT_LAST_SEASON
 API_HOST = "api.collegebasketballdata.com"
 API_ORIGIN = f"https://{API_HOST}"
 MAX_CALLS = 250
@@ -717,8 +717,8 @@ def main():
     mode.add_argument("--offline", action="store_true", help="Read from cache without making requests")
     mode.add_argument("--refresh", action="store_true", help="Retrieve fresh responses and retain history")
     args = parser.parse_args()
-    if not 2 <= args.start_season <= args.end_season <= 9999:
-        parser.error("Use an ordered, inclusive range of ending years from 2 through 9999.")
+    if not FIRST_SEASON <= args.start_season <= args.end_season <= LAST_SEASON:
+        parser.error(f"Use an ordered, inclusive development range within {FIRST_SEASON}–{LAST_SEASON}.")
     if args.propose_game_matches and (
         not args.reference or not args.offline or args.start_season < FIRST_SEASON
         or args.end_season > DEVELOPMENT_LAST_SEASON

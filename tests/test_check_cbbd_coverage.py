@@ -230,7 +230,7 @@ class RequestTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.cache_dir = Path(directory.name) / "cache"
         self.database = self.cache_dir / "responses.sqlite3"
-        self.single_season = ("--start-season", "2026", "--end-season", "2026")
+        self.single_season = ("--start-season", "2025", "--end-season", "2025")
         mock_https = patch.object(diagnostic, "HTTPSConnection")
         self.https = mock_https.start()
         self.addCleanup(mock_https.stop)
@@ -255,19 +255,19 @@ class RequestTests(unittest.TestCase):
         self.assertNotIn(self.key, stdout.getvalue() + stderr.getvalue())
         return exit_code, stdout.getvalue(), stderr.getvalue()
 
-    def test_default_range_queries_documented_parameters_and_reports_130_calls(self):
+    def test_default_range_queries_only_development_seasons_and_reports_117_calls(self):
         exit_code, stdout, stderr = self.run_cli({"CBBD_API_KEY": self.key})
         self.assertEqual((exit_code, stderr), (0, ""))
         report = json.loads(stdout)
-        self.assertEqual([item["season"] for item in report["seasons"]], list(range(2017, 2027)))
+        self.assertEqual([item["season"] for item in report["seasons"]], list(range(2017, 2026)))
         usage = report["api_calls"]
         self.assertEqual(report["report_type"], "internal_completeness")
         self.assertEqual(report["aggregate"]["independent_coverage"]["status"], "no_independent_schedule")
-        self.assertEqual(usage["attempted_requests"], 130)
-        self.assertEqual(usage["successful_metered_http_responses"], 130)
+        self.assertEqual(usage["attempted_requests"], 117)
+        self.assertEqual(usage["successful_metered_http_responses"], 117)
         self.assertEqual(usage["last_reported_account_quota_remaining"], 800)
         self.assertEqual(
-            usage["attempts_by_endpoint"], {"/teams": 10, "/games": 60, "/games/teams": 60}
+            usage["attempts_by_endpoint"], {"/teams": 9, "/games": 54, "/games/teams": 54}
         )
         for index, call in enumerate(self.https.return_value.request.call_args_list):
             method, target = call.args
@@ -309,7 +309,7 @@ class RequestTests(unittest.TestCase):
                 """
             ).fetchone()
         self.assertEqual((source, method, endpoint), (diagnostic.API_ORIGIN, "GET", "/teams"))
-        self.assertEqual(json.loads(params), {"season": 2026})
+        self.assertEqual(json.loads(params), {"season": 2025})
         self.assertEqual(datetime.fromisoformat(timestamp).utcoffset().total_seconds(), 0)
         self.assertEqual(body, teams_body)
         self.assertEqual(digest, sha256(teams_body).hexdigest())
@@ -330,7 +330,8 @@ class RequestTests(unittest.TestCase):
     def test_crosswalk_candidates_reject_holdout_and_online_mode_before_input_reads(self):
         missing = Path(self.cache_dir.parent) / "missing-reference.json"
         development = ("--start-season", "2025", "--end-season", "2025")
-        for flags in ((*self.single_season, "--offline"), development):
+        holdout = ("--start-season", "2026", "--end-season", "2026")
+        for flags in ((*holdout, "--offline"), development):
             with self.subTest(flags=flags), self.assertRaises(SystemExit) as error:
                 self.run_cli({}, *flags, "--reference", str(missing), "--propose-game-matches")
             self.assertEqual(error.exception.code, 2)
@@ -505,6 +506,16 @@ class RequestTests(unittest.TestCase):
                         {"CBBD_API_KEY": self.key}, "--start-season", start, "--end-season", end
                     )
                 self.assertEqual(error.exception.code, 2)
+        self.https.assert_not_called()
+
+    def test_holdout_and_older_eras_blocked_before_cache_or_transport(self):
+        for year in ("2016", "2026", "2027"):
+            for mode in ("--offline", "--refresh"):
+                with self.subTest(year=year, mode=mode), patch.object(diagnostic, "CbbdCache") as cache:
+                    with self.assertRaises(SystemExit):
+                        self.run_cli({"CBBD_API_KEY": self.key},
+                                     "--start-season", year, "--end-season", year, mode)
+                    cache.assert_not_called()
         self.https.assert_not_called()
 
     def test_http_error_never_reads_body_or_retries(self):

@@ -31,7 +31,7 @@ python tools/check.py
 
 ## CBBD coverage diagnostic
 
-[`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) defaults to men's basketball seasons 2017–2026, covering 2016–17 through 2025–26. It uses Python 3.10 or later and the standard library. Use an explicit ending year of 2025 for development work to preserve the 2025–26 holdout.
+[`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) accepts only approved development ending years 2017–2025 and defaults to that range. It uses Python 3.10 or later and the standard library.
 
 Follow the [local verification setup](#local-verification) to run the synthetic tests.
 
@@ -55,7 +55,7 @@ python3 scripts/check_cbbd_coverage.py --offline \
     --cache-dir "$HOME/.local/share/bballbayes/cbbd"
 ```
 
-Both season flags are inclusive ending years. Each season uses `/teams`, `/games`, and `/games/teams`. The game endpoints use two-month UTC windows from July 1 of the previous year up to July 1 of the ending year. Responses at the 3,000-row cap trigger narrower, disjoint queries. A fresh default range starts with 130 requests before any splits. All network attempts share a hard limit of 250, including failures and splits. Successful captures remain available after an incomplete run, so the next cache-first run can resume from them. Use `--refresh` to fetch current versions for the selected seasons while retaining earlier captures. [Data availability](https://api.collegebasketballdata.com/data-availability) · [Games reference](https://api.collegebasketballdata.com/api/games) · [Usage and quota reference](https://api.collegebasketballdata.com/usage-and-access)
+Both season flags are inclusive ending years. Each season uses `/teams`, `/games`, and `/games/teams`. The game endpoints use two-month UTC windows from July 1 of the previous year up to July 1 of the ending year. Responses at the 3,000-row cap trigger narrower, disjoint queries. A fresh default range starts with 117 requests before any splits. All network attempts share a hard limit of 250, including failures and splits. Successful captures remain available after an incomplete run, so the next cache-first run can resume from them. Use `--refresh` to fetch current versions for the selected seasons while retaining earlier captures. [Data availability](https://api.collegebasketballdata.com/data-availability) · [Games reference](https://api.collegebasketballdata.com/api/games) · [Usage and quota reference](https://api.collegebasketballdata.com/usage-and-access)
 
 ### Private cache
 
@@ -369,7 +369,7 @@ env -u CBBD_API_KEY python3 tools/check.py
 
 ### S05R.02 private request ledger and account check
 
-Use the same private ledger directory across acquisition sessions. Keep it outside any Git worktree, with an owner-only directory and database. The authorized check reads `CBBD_API_KEY` from the process environment. The command issues one authenticated `GET /info` with no query parameters. The database records the request before transport, so interrupted and failed checks still occupy an attempt. The command stops if a check has already been reserved for this quota month. The key, response body and error text stay out of the database.
+Use the same private ledger directory across acquisition sessions. Keep it outside any Git worktree, with an owner-only directory and database. The authorized check reads `CBBD_API_KEY` from the process environment. After the offline budget gate passes, the command issues one authenticated `GET /info` with no query parameters. The database records the request before transport, so interrupted and failed checks still occupy an attempt. The command stops if a check has already been reserved for this quota month. The key, response body and error text stay out of the database.
 
 ```bash
 s05r_ledger="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
@@ -384,7 +384,7 @@ Keep the dated historical baseline and commitment bounds beside `requests.sqlite
 
 From the checkout containing [scripts/s05r_acquire.py](scripts/s05r_acquire.py), use the existing owner-only ledger directory. It contains the authenticated dashboard reconciliation in dashboard.json, the frozen reference panel and checksum, and the owner-budget.json template. Keep the dashboard and budget evidence outside Git.
 
-Fill in owner-budget.json before acquiring data. Use the current UTC date for owner_reviewed_on_utc. Document the upper bounds for transport failures absent from the dashboard, all other project attempts absent from both the dashboard and the pilot ledger, outstanding project commitments, and outstanding metered commitments across both products. Include any project metered commitments in the shared bound as well. Use dated request logs, job limits and cancellation or schedule evidence to justify the numbers. A zero needs evidence. The routine refresh plan is a planning allocation. Count the portion still committed. Confirm you paused other clients on the shared account, the licensee and active terms, private retention and publication restrictions, the four free-tier core endpoints, and zero additional spending. Keep credentials out of all evidence files. On a partial-run resume with a completed /info entry, also record the currently observed dashboard balance in resume_dashboard_remaining_metered_calls. [Provider terms](https://collegebasketballdata.com/terms) · [Free-tier access](https://collegebasketballdata.com/api-tiers) · [Approved pilot](docs/S05R_ACQUISITION_PILOT.md)
+Fill in owner-budget.json before acquiring data. Use the current UTC date for owner_reviewed_on_utc. Document the upper bounds for transport failures absent from the dashboard, all other project attempts absent from both the historical dashboard tally and the shared project request ledger, outstanding project commitments, and outstanding metered commitments across both products. Include any project metered commitments in the shared bound as well. Use dated request logs, job limits and cancellation or schedule evidence to justify the numbers. A zero needs evidence. The routine refresh plan is a planning allocation. Count the portion still committed. Confirm you paused other clients on the shared account, the licensee and active terms, private retention and publication restrictions, the four authorized core endpoints under the active tier, and zero additional pilot spending beyond the existing subscription. Set core_endpoints_confirmed only after reviewing the current entitlement. Keep credentials out of all evidence files. On a partial-run resume with a completed /info entry, also record the currently observed dashboard balance in resume_dashboard_remaining_metered_calls. [Provider terms](https://collegebasketballdata.com/terms) · [Account tiers](https://collegebasketballdata.com/api-tiers) · [Approved pilot](docs/S05R_ACQUISITION_PILOT.md)
 
 Run the offline gate first. It requires no credential and issues no requests.
 
@@ -399,3 +399,6 @@ After the offline gate passes, run the initial acquisition from an owner termina
         --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
 
 The runner captures the four authorized CBBD endpoints serially. The private ledger counts each reservation before transport, including failures and retries. It preserves three attempts for the separately authorized seven-day sentinel session. The private acquisition manifest and its checksum identify accepted captures, empty responses and saturated originals superseded by the approved split queries. A stop leaves the ledger intact. Only the custodian may review quarantined .pending bodies. University source rights review, supplemental retrieval and qualification use the approved protocol after the initial capture. [Qualification protocol](docs/S05R_ACQUISITION_PILOT.md#qualification-and-reconciliation)
+
+
+For broader acquisition, use the [Tier 6 strategy and review gates](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md). Preserve pre-upgrade dashboard versions. Store the current tier, advertised limit and dated available balance separately from historical endpoint counts. The runner counts other jobs already reserved in the same private SQLite ledger toward the project ceiling. Keep owner attestation bounds exclusive of rows counted in the dashboard tally or request ledger.
