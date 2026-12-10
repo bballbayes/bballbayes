@@ -416,3 +416,53 @@ Run against the original authenticated acquisition workspace and pinned read-onl
     env -u CBBD_API_KEY python3 tools/check.py
 
 The private output contains program, season, era, exception and cutoff aggregates. Keep it with the acquisition evidence. The public summary conveys the measured gates and independent evidence gaps. [Qualification results](docs/S05R_QUALIFICATION_RESULTS.md)
+
+### S05R historical research acquisition
+
+Prepare the frozen player-box and roster plan with no key and no provider requests.
+
+    s05r_job="$HOME/.local/share/bballbayes/experiments/s05r02-historical"
+    s05r_ledger="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
+    s05r_cache="$HOME/.local/share/bballbayes/cbbd"
+    env -u CBBD_API_KEY python3 -m scripts.s05r_historical prepare \
+        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
+
+After separate owner authorization, copy owner-approval.example.json to owner-approval.json inside the private historical workspace and keep mode 0600. Use the printed plan digest, current UTC date, reviewed rights evidence and current commitments. Include all project attempts and failures outside the shared ledger in the nonledger bound, while the runner counts existing ledger rows itself. Include basketball and football commitments in the shared bound. Replace the nulls with owner-reviewed values. Keep the API key out of the file.
+
+    {
+      "authorize": null,
+      "plan_sha256": null,
+      "approved_utc_date": null,
+      "quota_month_utc": null,
+      "terms_effective_date": "2026-08-12",
+      "core_endpoints_confirmed": null,
+      "other_account_clients_paused": null,
+      "licensee": null,
+      "accounting_evidence": null,
+      "additional_cost_usd": 0,
+      "approved_attempts": null,
+      "approved_workspace_bytes": null,
+      "dashboard_remaining_metered_calls": null,
+      "nonledger_project_attempts_upper_bound": null,
+      "other_project_commitments_upper_bound": null,
+      "other_shared_metered_commitments_upper_bound": null
+    }
+
+The authorization value for the later approved session is execute historical player-box and roster acquisition. The proposed limits are 5,000 attempts and 10,737,418,240 workspace bytes. Run the following only from the authorized owner terminal with CBBD_API_KEY securely supplied in its environment. Use the same paths and a refreshed approval for a later UTC date.
+
+    python3 -m scripts.s05r_historical execute \
+        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache" \
+        --approval "$s05r_job/owner-approval.json"
+
+If a process was interrupted after making a reservation, review its private ledger row and any retained partial body. To mark the examined attempt and allow its bounded retry, run:
+
+    env -u CBBD_API_KEY python3 -m scripts.s05r_historical mark-interrupted \
+        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --request-id REVIEWED_REQUEST_ID
+
+After capture, audit offline with a new private report name.
+
+    env -u CBBD_API_KEY python3 -m scripts.s05r_historical_audit \
+        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
+    env -u CBBD_API_KEY python3 tools/check.py
+
+[Historical research scope, qualification and owner review](docs/S05R_HISTORICAL_ACQUISITION.md)

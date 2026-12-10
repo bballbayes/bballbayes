@@ -130,13 +130,13 @@ def checked_account(body, now):
             "used_calls": used, "remaining_calls": remaining, "reset_at_utc": reset.isoformat()}
 
 
-def check_info(database, key):
+def check_info(database, key, *, work_package="S05R.02"):
     now = datetime.now(timezone.utc)
     with database:
         request = database.execute(
             "INSERT INTO requests(quota_month, work_package, endpoint, params_json, metered, "
-            "started_at_utc) VALUES (?, 'S05R.02', '/info', '{}', 0, ?)",
-            (now.strftime("%Y-%m"), now.isoformat()),
+            "started_at_utc) VALUES (?, ?, '/info', '{}', 0, ?)",
+            (now.strftime("%Y-%m"), work_package, now.isoformat()),
         ).lastrowid
     started = time.monotonic()
     result = {"outcome": "transport_failure", "status": None, "body_bytes": None}

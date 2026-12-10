@@ -47,6 +47,10 @@ class Stop(Exception):
     """A stop reason safe to print without disclosing request or response data."""
 
 
+class BodyLimit(Stop):
+    """A bounded response exceeded the job's transport allowance."""
+
+
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -146,11 +150,13 @@ def footprint(directory):
     return total
 
 
-def storage_room(root, raw):
+def storage_room(root, raw, *, workspace_limit=None, raw_limit=None):
+    workspace_limit = WORKSPACE_LIMIT if workspace_limit is None else workspace_limit
+    raw_limit = RAW_LIMIT if raw_limit is None else raw_limit
     total = footprint(root)
     raw_used = footprint(raw)
     free = shutil.disk_usage(root).free
-    room = min(RAW_LIMIT - raw_used - METADATA_RESERVE, WORKSPACE_LIMIT - total - METADATA_RESERVE,
+    room = min(raw_limit - raw_used - METADATA_RESERVE, workspace_limit - total - METADATA_RESERVE,
                free - METADATA_RESERVE)
     if room < BODY_LIMIT:
         raise Stop("Insufficient remaining private storage for a bounded response.")
@@ -228,9 +234,12 @@ def parse_time(value):
 
 def capture_body(response, path, result, deadline, key):
     length = response.length
-    if (response.getheader("Content-Encoding", "identity").lower() != "identity"
-            or (length is not None and not 0 <= length <= BODY_LIMIT)):
-        raise Stop("Response encoding or length exceeds the approved contract.")
+    if response.getheader("Content-Encoding", "identity").lower() != "identity":
+        raise Stop("Response encoding exceeds the approved contract.")
+    if length is not None and length > BODY_LIMIT:
+        raise BodyLimit("Response exceeds the approved body limit.")
+    if length is not None and length < 0:
+        raise Stop("Response length is invalid.")
     count = 0
     result["received_bytes"] = result["decoded_bytes"] = count
     digest = sha256()
@@ -253,22 +262,24 @@ def capture_body(response, path, result, deadline, key):
         if response.length not in (None, 0):
             raise Stop("Response ended before its declared length.")
         if count == BODY_LIMIT and response.length is None and not response.isclosed():
-            raise Stop("Response reached the body limit without a verified end.")
+            raise BodyLimit("Response reached the body limit without a verified end.")
         output.flush()
         os.fsync(output.fileno())
     return digest.hexdigest()
 
 
-def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, reset, evidence_hash):
+def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, reset, evidence_hash,
+                 *, work_package=WORK_PACKAGE, validate=None, workspace_limit=None,
+                 raw_limit=None, reset_buffer=timedelta(days=7), split_large=False):
     now = utc_now()
-    if now + timedelta(days=7) >= reset:
-        raise Stop("Too late in this UTC quota month to preserve the sentinel interval.")
-    total, raw_used = storage_room(root, raw)
+    if now + reset_buffer >= reset:
+        raise Stop("The current UTC quota month is too close to reset for this request.")
+    total, raw_used = storage_room(root, raw, workspace_limit=workspace_limit, raw_limit=raw_limit)
     with db:
         request_id = db.execute(
             "INSERT INTO requests(quota_month, work_package, endpoint, params_json, metered, "
             "started_at_utc) VALUES (?, ?, ?, ?, 1, ?)",
-            (now.strftime("%Y-%m"), WORK_PACKAGE, endpoint, canonical_json(params), now.isoformat()),
+            (now.strftime("%Y-%m"), work_package, endpoint, canonical_json(params), now.isoformat()),
         ).lastrowid
     target = f"{request_id}.json"
     pending = raw / f"{request_id}.pending"
@@ -309,7 +320,8 @@ def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, re
                 if "rel=next" in link or response.getheader("Content-Range") is not None:
                     raise Stop("Provider indicated an unapproved partial response.")
                 digest = capture_body(response, pending, result, now + timedelta(minutes=3), key)
-                rows = response_rows(endpoint, params, ids, pending.read_bytes())
+                body = pending.read_bytes()
+                details = {"rows": response_rows(endpoint, params, ids, body)} if validate is None else validate(body)
                 os.link(pending, raw / target)
                 pending.unlink()
                 raw_fd = os.open(raw, os.O_RDONLY | os.O_DIRECTORY)
@@ -317,10 +329,12 @@ def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, re
                     os.fsync(raw_fd)
                 finally:
                     os.close(raw_fd)
-                saturated = endpoint == PLAYER_BOX and rows == BOX_CAP
-                result.update({"path": f"raw/{target}", "sha256": digest, "rows": rows,
+                saturated = endpoint == PLAYER_BOX and details["rows"] == BOX_CAP
+                result.update({"path": f"raw/{target}", "sha256": digest, **details,
                                "outcome": "saturated" if saturated else "accepted",
                                "captured_at_utc": utc_now().isoformat()})
+    except BodyLimit as error:
+        result.update(outcome="oversized" if split_large else "policy_stop", reason=str(error))
     except Stop as error:
         result.update(outcome="policy_stop", reason=str(error))
     except (ssl.SSLError, ValueError, RecursionError):

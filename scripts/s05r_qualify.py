@@ -140,13 +140,13 @@ def unique_record(groups, key):
     return records[0]
 
 
-def load_references(cache, panel):
+def load_references(cache, panel, *, allowed_seasons=SEASONS):
     refs = defaultdict(lambda: defaultdict(list))
     capture_counts = Counter()
     for year, season in panel["seasons"].items():
         for capture in season["captures"]:
             if (json.loads(capture["params_json"]).get("season") != int(year)
-                    or int(year) not in SEASONS or capture["endpoint"] not in ("/teams", "/games", "/games/teams")):
+                    or int(year) not in allowed_seasons or capture["endpoint"] not in ("/teams", "/games", "/games/teams")):
                 raise ValueError("Pinned reference requests out-of-scope data.")
             observed = cache.connection.execute(
                 "SELECT c.params_json, c.retrieved_at_utc, c.payload_sha256, p.body "

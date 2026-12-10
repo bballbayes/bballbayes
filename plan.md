@@ -89,7 +89,7 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 ### Historical acquisition work packages
 
-**Review gate.** The [Tier 6 strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md) proposes comprehensive acquisition in positive 2017–2025 development partitions. The six-program pilot tests schema, identities and integrity before a separate authorization for wider jobs. Advance player boxes and roster editions first, then mobility and daily ratings, then plays and shot coordinates, then modern substitutions and lineups. Before each job, freeze permissions, queries, storage, account and job caps, expected coverage and fallback rules. Start pre-2017 work with a separately approved 2014–2016 evidence and training-history comparison. The approved model training range and controls stay in force until review. No bulk execution is authorized by this plan.
+**Owner review and execution gate.** The [historical player-box and roster work package](docs/S05R_HISTORICAL_ACQUISITION.md) freezes the approved research years 2017–2025, reuses the pilot and proposes 5,000 attempts and 10 GiB. Review the exact prepared plan, account commitments and data rights before authorizing execution. Evaluate comprehensive dataset evidence separately from any decision to admit features or fit models. The broader [Tier 6 strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md), other data families and any pre-2017 work retain their separate approvals.
 
 ### S05R.03 — Specify roster-adjusted team ratings
 
