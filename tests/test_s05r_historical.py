@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from scripts import s05r_historical as history
 from scripts.s05r_acquire import PLAYER_BOX, ROSTER, Stop
-from scripts.s05r_historical_audit import Appearance, prior_appearance_proxy, summarize_year
+from scripts.s05r_historical_audit import Appearance, make_audit, prior_appearance_proxy, summarize_year
 from scripts.s05r_preflight import open_ledger
 
 
@@ -132,6 +132,25 @@ class HistoricalTest(unittest.TestCase):
                 transport.return_value.request.assert_called_once()
                 self.assertNotIn(b"fixture-secret", (workspace / "raw/2.json").read_bytes())
 
+    def test_offline_audit_rejects_tampered_saturated_parent(self):
+        self.addCleanup(os.umask, os.umask(0o077))
+        with tempfile.TemporaryDirectory() as folder, closing(open_ledger(Path(folder))) as database:
+            root = Path(folder)
+            history.bind_job(database, "digest")
+            with database:
+                database.execute(
+                    "INSERT INTO requests VALUES (1, ?, ?, ?, ?, 1, ?, ?)",
+                    ("2026-12", history.PACKAGE, PLAYER_BOX, "{}", NOW.isoformat(),
+                     json.dumps({"outcome": "saturated", "path": "raw/1.json", "sha256": "wrong"})),
+                )
+            (root / "raw").mkdir(mode=0o700)
+            (root / "raw/1.json").write_text("[]")
+            with patch("scripts.s05r_historical_audit.read_plan", return_value=({}, "digest")), patch(
+                "scripts.s05r_historical_audit.pending_queries", return_value=[]
+            ):
+                with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                    make_audit(root, root, root)
+
     def test_over_budget_stops_before_status_request(self):
         self.addCleanup(os.umask, os.umask(0o077))
         with tempfile.TemporaryDirectory() as folder, closing(open_ledger(Path(folder))) as database:
@@ -174,7 +193,8 @@ class ProxyTest(unittest.TestCase):
                     "homePoints": 25, "awayPoints": 24, "homePeriodPoints": [12, 13],
                     "awayPeriodPoints": [12, 12], "startTimeTbd": False,
                     "startDate": "2025-01-01T08:00:00Z"}
-        refs = {"/games": {(2025, 1): [schedule]}, "/games/teams": {}, "/teams": {}}
+        refs = {"/games": {(2025, 1): [schedule]},
+                "/games/teams": {key: [{"teamStats": {"fouls": {"total": 2}}}]}, "/teams": {}}
         player = {"athleteId": 11, "athleteSourceId": "11", "minutes": 35, "starter": True,
                   "points": 25, "fouls": 1}
         box = {"players": [player], "gameMinutes": 40}
@@ -187,3 +207,19 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(report["thresholds"]["nonempty_rosters"]["denominator"], 2)
         self.assertEqual(report["thresholds"]["same_season_join"]["status"], "pass")
         self.assertEqual(report["thresholds"]["minutes_qualified"]["status"], "fail")
+
+        self.assertEqual(report["thresholds"]["fouls"],
+                         {"numerator": 0, "denominator": 2, "floor": .95, "status": "fail"})
+        self.assertEqual(report["thresholds"]["player_field:fouls"],
+                         {"numerator": 1, "denominator": 1, "floor": .99, "status": "pass"})
+        self.assertEqual(report["signed_differences"]["fouls"], {-1: 1})
+
+        # The projections can agree even when full source-record hashes differ.
+        conflicting, _, events, _, _ = summarize_year(
+            2025, {9, 10}, refs, {key: {"a": box, "b": box}}, rosters, {}, set(),
+        )
+        self.assertEqual(conflicting["conflicting_revisions"], 1)
+        self.assertEqual(conflicting["thresholds"]["coverage"]["numerator"], 1)
+        self.assertEqual(conflicting["metrics"]["fouls"], {"no_comparison": 2})
+        self.assertEqual(conflicting["metrics"]["five_starters"], {"no_comparison": 1})
+        self.assertFalse(events)

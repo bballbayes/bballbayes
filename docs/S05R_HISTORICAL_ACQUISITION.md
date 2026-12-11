@@ -1,6 +1,6 @@
 # S05R historical player-box and roster research acquisition
 
-**Owner scope recorded on 2026-12-10 UTC.** The owner permits expanded research and qualification acquisition for ending years 2017–2025. This checkpoint prepares the work package from published a2ef000. Execution awaits a separate authorization of the exact frozen plan, resource ceilings and rights evidence. The research scope does not admit data to a model or revise any qualification threshold. The pilot's failed minutes and historical availability gates and insufficient independent evidence retain their original dispositions. [Pilot evidence](S05R_QUALIFICATION_RESULTS.md) · [D-03 record](../decisions.md#d-03--roster-aware-research-roadmap)
+**Preparation checkpoint, 2026-12-10 UTC.** See the [verified historical results](#verified-historical-capture-and-offline-audit) for the completed acquisition and current gate. The owner permits expanded research and qualification acquisition for ending years 2017–2025. This checkpoint prepares the work package from published a2ef000. Execution awaits a separate authorization of the exact frozen plan, resource ceilings and rights evidence. The research scope does not admit data to a model or revise any qualification threshold. The pilot's failed minutes and historical availability gates and insufficient independent evidence retain their original dispositions. [Pilot evidence](S05R_QUALIFICATION_RESULTS.md) · [D-03 record](../decisions.md#d-03--roster-aware-research-roadmap)
 
 ## Scope and proposed limits
 
@@ -53,4 +53,69 @@ An offline replay of the 54 existing focal pilot slots illustrates the early-sea
 
 The 12-hour sensitivity matched the 24-hour candidate counts in this replay. At 48 hours the 2018 first-conference count decreased from 81 to 80, and the 2025 last-final count from 79 to 78. All first-final current-season lists were empty. This supports evaluating an explicitly separate prior-experience signal. It supplies no result about predictive value, historical roster completeness or new arrivals. No models were fitted.
 
-**Owner decision gate.** Review the frozen work package and explicitly authorize the dated execution approval with final limits before running it. Subsequent modeling, publication of raw data, independent evidence use, sentinel repeats and any change to evaluation inputs or D-04 remain outside this work package.
+**Original execution gate.** Review the frozen work package and explicitly authorize the dated execution approval with final limits before running it. Subsequent modeling, publication of raw data, independent evidence use, sentinel repeats and any change to evaluation inputs or D-04 remain outside this work package.
+
+## Verified historical capture and offline audit
+
+**2026-12-11 UTC.** The historical job completed its frozen 2017–2025 acquisition. Verification used the existing ledger, plan and pinned read-only CBBD cache. The original v1 output replayed byte for byte from the acquisition checkpoint. The corrected v2 report and independent calculations are retained privately alongside the original.
+
+### Request and storage reconciliation
+
+The ledger contains **375 attempts** from this job. One unmetered account check verified Tier 6. The 374 metered data attempts comprise 290 accepted player-box leaf windows, 74 capped player-box parents, nine accepted season-wide roster responses, and one transient transport attempt retried successfully. The retry reached the cap and led to subdivision. The 216 original player-box windows expanded by two children for each of the 74 capped parents. All 373 distinct data queries reconcile to the resulting tree and nine roster requests, with zero unfinished queries. The account check retained validated metadata in the ledger. Each capped parent returned 1,000 team-side rows and is preserved as acquisition evidence. Its child windows supply the audit rows. Each season-wide roster response returned every frozen program ID, so the runner issued zero team-specific fallbacks.
+
+The verification checked 373 retained response SHA-256 values and sizes, the exact plan binding and dated execution approval, 165 read-only cache pins (141 selected reference captures), and all 72 pilot reuse bodies against the pilot manifest and request ledger. The original report, plan, cache database and ledger matched their pre-verification SHA-256 values. No provider requests occurred during verification.
+
+The raw response bodies occupy **1,325,541,794 logical bytes** and **1,326,571,520 allocated bytes**. The original historical workspace used **1,329,971,200 bytes** under the runner's storage accounting, or **12.39%** of its 10 GiB cap. This includes the original audit and the raw directory allocation. The separate shared ledger directory and the reference cache sit outside that cap. The largest retained response was **8,122,766 bytes** of the 16 MiB response limit. The job used **7.5%** of the approved 5,000 attempts.
+
+### Frozen denominators and reconciliation
+
+The independent calculation rebuilt **52,756 finals**, **105,512 team-sides** and **5,925 program-seasons**. These are provider-proxy denominators. Official Division I membership, contest countability and completeness require independent evidence.
+
+| Ending year | Nonempty boxes / sides | Player points agree with final and team box, each | Player foul sums agree with team total | Nonempty rosters / program-seasons |
+| ---: | ---: | ---: | ---: | ---: |
+| 2017 | 11,833 / 11,928 | 11,807 / 11,928 | 11,645 / 11,928 | 643 / 644 |
+| 2018 | 11,924 / 11,936 | 11,914 / 11,936 | 11,725 / 11,936 | 658 / 659 |
+| 2019 | 12,079 / 12,098 | 12,073 / 12,098 | 11,892 / 12,098 | 652 / 653 |
+| 2020 | 11,534 / 11,534 | 11,515 / 11,534 | 11,359 / 11,534 | 664 / 664 |
+| 2021 | 8,570 / 8,570 | 8,559 / 8,570 | 8,483 / 8,570 | 502 / 502 |
+| 2022 | 11,932 / 11,932 | 11,926 / 11,932 | 11,773 / 11,932 | 680 / 680 |
+| 2023 | 12,442 / 12,444 | 12,431 / 12,444 | 12,279 / 12,444 | 706 / 706 |
+| 2024 | 12,486 / 12,486 | 12,478 / 12,486 | 12,266 / 12,486 | 717 / 717 |
+| 2025 | 12,571 / 12,584 | 12,550 / 12,584 | 12,249 / 12,584 | 700 / 700 |
+| **Total** | **105,371 / 105,512** | **105,253 / 105,512** | **103,671 / 105,512** | **5,922 / 5,925** |
+
+The 141 uncovered sides were 71 empty boxes and 70 missing boxes. Another 3,224 distinct box keys were outside the frozen finals. There were zero conflicting player-box revisions and zero duplicate player rows by athlete ID within boxes. Exactly five starters were recorded on 104,995 of 105,371 covered sides. The player scoring line matched 1,063,959 of 1,063,982 rows. Across the frozen finals, player points had 118 mismatches and 141 sides without a comparison against each of the two references. Box coverage, five-starter and points gates passed in every season.
+
+The v1 report used the same threshold key for player foul validity and team-side foul reconciliation. The player-row result overwrote the team-side result, while the underlying team metric and signed differences stayed intact. V2 retains the 99% player gate under `player_field:fouls` and the 95% team gate under `fouls`. All **1,063,982** player foul values met the field rule. The team sums agreed exactly on **103,671 sides (98.26%)** of the frozen denominator, with 1,682 disagreements and 159 sides without a comparison. Player totals were below the team total on 1,642 sides and above on 40. The largest concentration was a one-foul deficit (1,511 sides). No team, bench or classification adjustment was supported by independent evidence. Exact agreement passed the 95% floor in each season.
+
+Two related integrity fixes make v2 verify stored capped response bodies at audit time and withhold unique-record comparisons when distinct full-record versions project to identical audit fields. Synthetic tests cover both cases. Neither changed historical counts. The frozen plan, thresholds, raw payloads and v1 evidence were preserved.
+
+### Empty rosters and minutes
+
+The three unpopulated rosters were returned as empty player lists for one program in ending years 2017, 2018 and 2019. Its inclusion came from five, six and six frozen final sides, respectively. It was absent from the corresponding frozen directories, and all 17 sides lacked a nonempty player box. There was no populated roster for that program elsewhere in the approved years or among the pilot captures. These are unresolved coverage gaps. The 100% nonempty-roster gate failed in all three seasons. Among the available retrospective roster records, 108,016 of 108,016 passed ID and season-bound checks, and 80,497 of 80,733 observed athlete-program-season keys linked. The same-season join floor passed in every season. There were 27,519 roster member keys without an observed appearance for that program-season.
+
+There were **103,918** exact minute sums and **105,166** within ±2 of the resolved team minutes, both out of 105,512 frozen sides. There were 151 sides without a comparable sum and 195 outside ±2. Among 1,443 nonzero signed residuals, 891 were negative and 552 positive. The range was −200 to +200 minutes. In the largest negative cases, the player boxes contained all-zero minute rows even though their points agreed with the final. In the largest positive cases, player-box athlete keys matched both programs' rosters and scoring was inflated. These cases show source discrepancies beyond minute precision. Use the audited period structure, including the 2018 NIT's four regulation quarters, for the diagnostic clock. The recorded fields are integers and the rounding or truncation convention remains unknown. **Zero of 105,512 sides** met the qualified minutes rule.
+
+Of the 151 missing minute comparisons, 141 lacked a nonempty player box and 10 lacked a resolved clock. Errors exceeded ±2 on 190 regulation sides and five overtime sides. The independently documented period rule reconciled all 62 comparable 2018 NIT sides exactly. Aggregate agreement cannot establish player-level clock precision.
+
+### Identity and historical availability
+
+The two provider ID namespaces agreed one-to-one wherever both populated identifiers were observed. Normalized names flagged 7,915 distinct key pairs for quarantine review. Eight adjacent-season comparisons reproduced these counts and prior-season recorded minutes. A person can contribute to more than one transition.
+
+| Provider-key candidate class | Identity-season transitions | Recorded prior-season minutes |
+| --- | ---: | ---: |
+| Same program | 23,683 | 8,171,295 |
+| Cross program | 4,747 | 2,191,187 |
+| Name collision or multiple programs | 8,834 | 2,172,552 |
+| No focal-season appearance | 33,488 | 6,173,701 |
+| **Total** | **70,752** | **18,708,735** |
+
+Zero prior minutes were assigned to unresolved box identifiers in the transition denominators. Zero of 18,708,735 received independent identity review. No cases satisfied the independent review requirements for continuity, cross-program matches or collision/nonmatch. Provider-key recurrence and high same-season join rates leave transfer timing, match correctness and exact historical membership unresolved. Zero independent official box comparisons were available for participant recall.
+
+The corrected audit reproduced all prior-appearance proxy outputs from v1. At 24 hours, all 5,916 first-final slots had empty current-season lists. The separate previous-season lists contributed 56,487 identity-slot observations. Exact as-of roster editions qualified in zero of 15,029 audit slots across first, first conference and last finals. The 12- and 48-hour sensitivity outputs are retained privately. Prior appearances remain retrospective research evidence.
+
+### Acceptance and owner review gate
+
+Replay v1 at the acquisition checkpoint and run v2 with a separate private output name. Verify the independently reconstructed counts and report delta against both versions. The private verifier uses Python's standard library and pinned SQLite payloads directly. In this run it completed in 63.25 seconds with approximately 4.18 GiB peak RSS. The [offline commands](../README.md#s05r-historical-research-acquisition), frozen validation pin, local references, Git object integrity and reviewed publication diff passed. No provider request, protected holdout access, fitting or model admission occurred during verification.
+
+**Next action.** Owner reviews the result and decides whether to authorize gathering rights-cleared independent participation, identity and dated roster evidence or resolving the minutes convention in a separate session.

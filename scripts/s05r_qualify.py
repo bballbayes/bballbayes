@@ -273,7 +273,8 @@ def player_identity(row, conflicts):
     return (athlete, source) if valid_id(athlete) and athlete not in conflicts and text_id(source) else None
 
 
-def audit_side(year, team, key, schedule, captures, refs, conflicts, totals, diffs, strata):
+def audit_side(year, team, key, schedule, captures, refs, conflicts, totals, diffs, strata,
+               *, unique_box_version=True):
     side = "home" if key[2] == schedule["homeTeamId"] else "away"
     other = "away" if side == "home" else "home"
     ref_box = unique_record(refs["/games/teams"], key)
@@ -291,7 +292,7 @@ def audit_side(year, team, key, schedule, captures, refs, conflicts, totals, dif
         ("overtime", "unknown" if duration is None else "overtime" if duration > 40 else "regulation"),
     )
     source_boxes = captures.get(key, ())
-    box = unique_record(captures, key)
+    box = unique_record(captures, key) if unique_box_version else None
     players = box["players"] if box else []
     covered = any(item["players"] for item in source_boxes)
     metric(totals, "coverage", "covered" if covered else "empty" if box else

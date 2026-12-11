@@ -18,7 +18,7 @@ from scripts.check_cbbd_coverage import valid_id
 from scripts.s05r_acquire import footprint, PLAYER_BOX, ROSTER, Stop
 from scripts.s05r_historical import (
     PACKAGE, WORKSPACE_LIMIT, YEARS, immutable_json, pending_queries, private_workspace,
-    read_attempts, read_plan, validate_rows,
+    read_attempts, read_plan, validate_rows, verify_artifacts,
 )
 from scripts.s05r_qualify import (
     audit_side, box_key, checked_manifest, counter_fields, finite_minutes, load_hashed,
@@ -213,7 +213,8 @@ def summarize_year(year, programs, refs, boxes, rosters, stamps, conflicts):
             final_sides.add(key)
             local_metrics = team_year[team]
             rows = audit_side(year, str(team), key, schedule, chosen, refs, conflicts,
-                              local_metrics, differences, strata)
+                              local_metrics, differences, strata,
+                              unique_box_version=len(boxes.get(key, ())) <= 1)
             facts = game_facts(schedule, None)
             league_phase = facts[3]
             is_exhibition = facts[4]
@@ -281,8 +282,10 @@ def summarize_year(year, programs, refs, boxes, rosters, stamps, conflicts):
     results = {name: ratio(metrics[name][state], sum(metrics[name].values()), threshold)
                for name, (state, threshold) in thresholds.items()}
     for field, states in fields.items():
-        results[field] = ratio(states.get("valid", 0) + states.get("zero", 0), len(players),
-                               {"athleteId": .995, "athleteSourceId": .98}.get(field, .99))
+        results[f"player_field:{field}"] = ratio(
+            states.get("valid", 0) + states.get("zero", 0), len(players),
+            {"athleteId": .995, "athleteSourceId": .98}.get(field, .99),
+        )
     results["nonempty_rosters"] = ratio(nonempty_rosters, len(programs), 1)
     results["participant_recall"] = ratio(0, 0, .98)
     totals = {
@@ -365,6 +368,7 @@ def make_audit(workspace, ledger, cache_dir):
             raise Stop("No executed historical job is bound to this frozen plan.")
         history, count = read_attempts(db)
     pending = pending_queries(plan, history)
+    verify_artifacts(workspace, history)
     _, pilot_digest = checked_manifest(ledger, "acquisition")
     if pilot_digest != plan["pilot_manifest_sha256"]:
         raise Stop("Pilot reuse evidence differs from the frozen plan.")
@@ -415,7 +419,7 @@ def make_audit(workspace, ledger, cache_dir):
             }
             prior_members, prior_events, prior_minutes = members, events, observed_minutes
     return {
-        "schema": "s05r-historical-audit-v1", "plan_sha256": digest, "attempts": count,
+        "schema": "s05r-historical-audit-v2", "plan_sha256": digest, "attempts": count,
         "unfinished_queries": len(pending), "evidence": "retrospective provider-proxy research only",
         "approved_workspace_bytes": approval["approved_workspace_bytes"],
         "seasons": summaries, "transitions": transitions, "prior_appearance_proxies": cutoffs,

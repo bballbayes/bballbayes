@@ -462,7 +462,10 @@ If a process was interrupted after making a reservation, review its private ledg
 After capture, audit offline with a new private report name.
 
     env -u CBBD_API_KEY python3 -m scripts.s05r_historical_audit \
-        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache"
+        --workspace "$s05r_job" --ledger-dir "$s05r_ledger" --cache-dir "$s05r_cache" \
+        --report-name historical-audit-verified-v2.json
+    env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline" PYTHONDONTWRITEBYTECODE=1 \
+        python3 -m unittest discover -s tests -p 'test_s05r_historical.py' -v
     env -u CBBD_API_KEY python3 tools/check.py
 
 [Historical research scope, qualification and owner review](docs/S05R_HISTORICAL_ACQUISITION.md)

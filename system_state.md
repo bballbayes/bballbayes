@@ -1,13 +1,13 @@
 # BBallBayes system state
 
-**Verified 2026-12-10 UTC.** S05R historical research acquisition preparation, based on published a2ef000. Checkpoint subject S05R.02: Prepare comprehensive historical player and roster capture. [Owner review package](docs/S05R_HISTORICAL_ACQUISITION.md)
+**Verified 2026-12-11 UTC.** S05R.02 historical acquisition and offline verification, based on published `fdc0d0a`. Checkpoint subject `S05R.02: Verify historical acquisition and correct audit reconciliation`. [Verified findings](docs/S05R_HISTORICAL_ACQUISITION.md#verified-historical-capture-and-offline-audit)
 
 | Area | Current state |
 | --- | --- |
-| Research scope | The owner permits expanded acquisition for research and qualification in ending years 2017–2025 with execution approval pending. The offline plan pins 52,756 provider finals and 5,925 program-season IDs. |
-| Runner | The offline plan is prepared, with 225 initial data queries and 72 reused pilot capture references. The proposed ceilings are 5,000 total attempts and 10 GiB private workspace. No new provider requests or sentinel repeats were made. |
-| Qualification | The offline audit preserves the original thresholds and separates reconstructed prior appearances from contemporaneous roster and availability evidence. The published minute precision convention remains unresolved. The 2018 NIT period correction applies only in the research audit. |
-| Controls | D-04, archived benchmark results and the protected 2025–26 holdout were preserved. No model fitting or deployment. |
-| Synchronization | GitHub confirmed the published starting point at a2ef000. The main checkout's Git metadata was read-only, so the local checkpoint is in the isolated private checkout. Git transport could not resolve github.com. The designated branch requires the approved single-ref fast-forward push. |
+| Acquisition | Ending years 2017–2025 complete in 375 attempts. All 373 retained historical responses, 72 reused pilot responses and 165 cache pins verified offline. The original workspace used 12.39% of the 10 GiB cap. |
+| Audit | Preserved the original replay and generated v2. Corrected the foul threshold overwrite, added verification of capped response digests and guarded reconciliation against distinct full-record revisions. All nine seasons pass the team foul gate. |
+| Qualification | Three empty program-season rosters remain. The qualified minutes gate failed, and independent participant, longitudinal match and contemporaneous roster evidence is insufficient. Data remain retrospective research evidence. |
+| Controls and deployment | D-04 and the 2025–26 holdout remain protected. No new provider requests, model fitting, model admission or deployment in this session. |
+| Synchronization | Verified local checkpoint on a dedicated branch in an isolated clone. The verification branch has no designated GitHub target under GOV-03. |
 
-**Next action.** Owner reviews the frozen work package and, if acceptable, authorizes a dated private execution approval with final caps.
+**Next action.** Owner reviews the corrected verification and decides whether to authorize a separate rights-cleared qualification session.
