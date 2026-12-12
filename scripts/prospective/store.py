@@ -16,7 +16,7 @@ from scripts.prospective.contracts import (
 from scripts.prospective.filesystem import (
     immutable_write, private_bytes, private_directory, private_root, sync_directory,
 )
-from scripts.prospective.queue import SCHEMA as QUEUE_SCHEMA, Queue
+from scripts.prospective.queue import MANUAL_CANARY, SCHEMA as QUEUE_SCHEMA, Queue
 
 QUARANTINE_LIMIT = 32 * 1024**2
 NAMESPACES = ("season-2027", "class-2027", "portal-2027")
@@ -146,13 +146,13 @@ class CaptureStore:
         row = self.db.execute("SELECT document FROM manifest_history WHERE manifest=?", (identifier,)).fetchone()
         return row is not None and digest(decode_json(row[0])) == identifier
 
-    def game(self, game_id):
+    def game(self, game_id, *, schedule_attempt=None):
         record = self.db.execute(
-            "SELECT g.row_json,c.receipt,o.revision,o.available_by FROM games g "
+            "SELECT g.row_json,c.receipt,o.revision,o.available_by,g.attempt FROM games g "
             "JOIN captures c ON c.attempt=g.attempt JOIN observations o ON o.attempt=g.attempt "
             "WHERE g.id=? AND o.row_key=?", (game_id, canonical_json([game_id])),
         ).fetchone()
-        if record is None:
+        if record is None or (schedule_attempt is not None and record[4] != schedule_attempt):
             return None
         row, receipt = map(decode_json, record[:2])
         game = Game.from_row(row)
@@ -245,12 +245,14 @@ class CaptureStore:
                 for index, row in enumerate(rows)
             ))
             if bound.request.route == "/games" and not saturated:
+                manual = self.queue.slot(receipt["slot"]).priority == MANUAL_CANARY
                 for row in rows:
-                    self.index_game(row, attempt, parse_stamp(receipt["received"]), available is not None)
+                    self.index_game(row, attempt, parse_stamp(receipt["received"]), available is not None,
+                                    followups=not manual)
         hook("index")
         return complete
 
-    def index_game(self, row, attempt, observed, trusted):
+    def index_game(self, row, attempt, observed, trusted, *, followups):
         game = Game.from_row(row)
         prior = self.db.execute("SELECT row_json,first_final FROM games WHERE id=?", (game.game_id,)).fetchone()
         if not trusted:
@@ -258,7 +260,7 @@ class CaptureStore:
         first_final = prior[1] if prior and game.status == "final" else None
         if game.status == "final" and first_final is None:
             first_final = stamp(observed)
-            if prior is not None and Game.from_row(decode_json(prior[0])).status != "final":
+            if followups and prior is not None and Game.from_row(decode_json(prior[0])).status != "final":
                 self.queue.game_followups(self.manifest, game, observed)
         self.db.execute(
             "INSERT INTO games VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET "

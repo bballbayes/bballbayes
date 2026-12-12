@@ -2,22 +2,24 @@
 
 from dataclasses import asdict, replace
 from datetime import timedelta
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
 
 from scripts.prospective.clock import STA_UNSYNC, clock_uncertainty, host_clock
-from scripts.prospective.configuration import Authorization, Configuration, MAX_CANARY_BYTES
+from scripts.prospective.configuration import Authorization, CANARY_ROUTES, Configuration, MAX_CANARY_BYTES, canary_requests
 from scripts.prospective.contracts import Rejected, Request, ScopedSchemaViolation, stamp
-from scripts.prospective.dispatcher import FixtureResponse, Permit
+from scripts.prospective.dispatcher import Dispatcher, FixtureResponse
 from scripts.prospective.ledger import account_session
-from scripts.prospective.queue import INITIAL, Slot
+from scripts.prospective.queue import INITIAL, MANUAL_CANARY, Slot
 from scripts.prospective.runtime import run_work
 from scripts.prospective.store import Transition, acquisition_store
 from scripts.prospective.transport import HttpsTransport, TransportRejected, classify_429, credential
 from test_prospective_acquisition import BUDGET, MANIFEST, NOW, QUERY, TIP, FakeClock, game, info, reply, scenario
 
+CANARY_NOW = NOW + timedelta(days=1)
 DUMMY = "synthetic-workstation-rehearsal-only"
 
 
@@ -139,54 +141,181 @@ class WorkstationTest(unittest.TestCase):
         self.assertEqual(classify_429(b"Too many concurrent requests for this endpoint."), "concurrency")
         self.assertIsNone(classify_429(b"unclassified"))
 
-    def test_owner_activation_and_finite_restarting_canary_with_no_timer(self):
-        strict = replace(MANIFEST, schema_version="cbbd-v1", split_depth=0)
-        config = Configuration("a"*64, strict, self.root / "ledger", self.root / "state",
-                               self.root / "permit", 812, 813, 814, strict.start, strict.stop, (QUERY,))
-        clock = FakeClock()
-        approved = Authorization("synthetic", "canary", NOW, Permit(strict.sha256, NOW + timedelta(minutes=20),
-                                                                     True, MAX_CANARY_BYTES), BUDGET)
+    def canary_configuration(self):
+        manifest = replace(MANIFEST, schema_version="cbbd-v1", split_depth=0, routes=CANARY_ROUTES,
+                           portal_cycle=None, cycle_start=None, cycle_stop=None,
+                           portal_fields=(), portal_team_fields=())
+        games = [[123, 34, 67], [456, 34, 67]]
+        requests = canary_requests(TIP.date(), games)
+        document = {
+            "manifest": json.loads(json.dumps(manifest.document())),
+            "ledger": str(self.root / "ledger"), "state": str(self.root / "state"),
+            "approval": str(self.root / "permit"), "planner_uid": 812, "broker_uid": 813, "canary_uid": 814,
+            "active_start": stamp(manifest.start), "active_stop": stamp(manifest.stop), "canary_games": games,
+            "canary_requests": [json.loads(request.encoded()) for request in requests],
+        }
+        return document, Configuration.from_document(document)
+
+    def canary_approval(self, config):
+        return {"authorization": "synthetic", "mode": "canary", "not_before": stamp(CANARY_NOW),
+                "expires": stamp(CANARY_NOW + timedelta(minutes=45)), "configuration_sha256": config.pin,
+                "enabled": True, "workspace_bytes": MAX_CANARY_BYTES,
+                "budget": asdict(replace(BUDGET, job_limit=18))}
+
+    def exercise_canary(self, failures, expected, *, expire=False, mismatched=False, with_daily=False):
+        _, config = self.canary_configuration()
+        doc = self.canary_approval(config)
+        clock = FakeClock(CANARY_NOW)
         calls = []
-        def transport(target, _deadline):
+        balance = 500000
+        tries = {}
+        targets = ["/info"] + [request.bind(config.manifest, lambda game_id:
+                   SimpleNamespace(status="final", tip=TIP) if game_id else None).target
+                   for request in config.requests] + ["/info"]
+
+        def transport(target, deadline):
+            nonlocal balance
+            self.assertLessEqual(deadline, 45 * 60)
             calls.append(target)
+            tries[target] = tries.get(target, 0) + 1
             clock.advance(4)
             if target == "/info":
-                return info(remaining=499999 if len(calls) > 1 else 500000)
-            return reply([game() | {"startTimeTbd": False, "homePoints": None, "awayPoints": None}])
+                return info(remaining=balance)
+            if target in failures and tries[target] == 1:
+                return FixtureResponse(503)
+            balance -= 1
+            if target.startswith("/games?"):
+                return reply([game("final", game_id) | {
+                    "startTimeTbd": False, "homePoints": 71, "awayPoints": 68,
+                    "awayTeamId": 99 if mismatched else 67,
+                } for game_id in (123, 456)])
+            return reply([])
+
+        def authorization():
+            return Authorization.read(doc, config, "canary", clock.now)
+
         def denied():
             raise Rejected("Fixture owner permit absent.")
 
         config.ledger.mkdir(mode=0o700)
-        with account_session(config.ledger) as ledger, acquisition_store(config.state, strict) as store:
+        with account_session(config.ledger) as ledger, acquisition_store(config.state, config.manifest) as store:
             with self.assertRaisesRegex(Rejected, "permit absent"):
                 run_work(ledger, store, config, denied, transport, clock, clock.advance)
+            if with_daily:
+                # A fresh daily probe exists but cannot replace either canary probe.
+                ledger.fence()
+                approved = authorization()
+                dispatcher = Dispatcher(ledger, store, lambda *_: info(), clock, lambda: approved.permit,
+                                        approved.budget)
+                daily = dispatcher.probe_slot()
+                dispatcher.add(daily)
+                dispatcher.send(ledger.reserve(approved.budget, CANARY_NOW, 1, 0, config.manifest.sha256), daily)
             self.assertEqual(calls, [])
-            result = run_work(ledger, store, config, lambda: approved, transport, clock, clock.advance)
-            self.assertEqual(result["status"], "canary-complete")
-            self.assertEqual(result["issued_attempts"], 3)
-        with account_session(config.ledger) as ledger, acquisition_store(config.state, strict) as store:
-            result = run_work(ledger, store, config, lambda: approved, transport, clock, clock.advance)
-            self.assertEqual(result["status"], "canary-complete")
-            self.assertEqual(len(calls), 3)
-            self.assertEqual(store.verify(ledger), 1)
+        for invocation in range(5):
+            with account_session(config.ledger) as ledger, acquisition_store(config.state, config.manifest) as store:
+                result = run_work(ledger, store, config, authorization, transport, clock, clock.advance)
+                self.assertIsNone(store.db.execute("SELECT tick FROM calendar_cursor").fetchone())
+                self.assertTrue(all(slot.priority != MANUAL_CANARY for slot in store.queue.pending(clock.now)))
+                if result["status"] != "canary-incomplete":
+                    break
+            if expire:
+                clock.advance(45 * 60)
+                with account_session(config.ledger) as ledger, acquisition_store(config.state, config.manifest) as store:
+                    with self.assertRaisesRegex(Rejected, "No current owner approval"):
+                        run_work(ledger, store, config, authorization, transport, clock, clock.advance)
+                self.assertEqual(calls, targets[:2])
+                return
+            clock.advance(650 if invocation == 0 else 90)
+        self.assertEqual(result["status"], expected)
+        if mismatched:
+            self.assertEqual(calls, targets[:2])
+            return
+        if expected == "canary-complete":
+            expected_calls = [call for target in targets for call in [target] * (1 + (target in failures))]
+            self.assertEqual(calls, expected_calls)
+            with account_session(config.ledger) as ledger, acquisition_store(config.state, config.manifest) as store:
+                self.assertEqual(run_work(ledger, store, config, authorization, transport, clock, clock.advance)
+                                 ["status"], "canary-complete")
+                self.assertEqual(calls, expected_calls)
+                self.assertEqual(store.verify(ledger), 13)
+                probes = ledger.db.execute(
+                    "SELECT remaining FROM prospective_balances ORDER BY request_id",
+                ).fetchall()
+                self.assertEqual(probes, [(500000,)] * (1 + int(with_daily)) + [(499987,)])
+                self.assertEqual(result["issued_attempts"], len(expected_calls) + int(with_daily))
+        else:
+            self.assertEqual(calls.count("/info"), 1)
+            self.assertEqual(18 - result["issued_attempts"], 10)
+            self.assertEqual(calls, [*targets[:2], targets[1], targets[2], targets[2], targets[3], targets[3],
+                                     targets[4]])
 
-    def test_activation_rejects_canary_plan_with_expanded_time_or_capacity(self):
-        strict = replace(MANIFEST, schema_version="cbbd-v1", split_depth=0)
-        config = Configuration("a"*64, strict, self.root / "ledger", self.root / "state",
-                               self.root / "permit", 812, 813, 814, strict.start, strict.stop, (QUERY,))
-        doc = {"authorization": "synthetic", "mode": "canary", "not_before": stamp(NOW),
-               "expires": stamp(NOW + timedelta(minutes=45)), "configuration_sha256": config.pin,
-               "enabled": True, "workspace_bytes": MAX_CANARY_BYTES, "budget": asdict(replace(BUDGET, job_limit=18))}
-        self.assertEqual(Authorization.read(doc, config, "canary", NOW).budget.job_limit, 18)
+    def test_canary_resumes_after_tick_deadline_and_reconciles_18_attempts(self):
+        _, config = self.canary_configuration()
+        schedule = config.requests[0].bind(config.manifest, lambda _: None).target
+        self.exercise_canary({schedule, "/teams/roster?season=2027", "/recruiting/teams?year=2027"},
+                             "canary-complete")
+
+    def test_canary_does_not_reuse_daily_probe(self):
+        self.exercise_canary(set(), "canary-complete", with_daily=True)
+
+    def test_canary_cannot_spend_remaining_nominal_attempts_on_another_retry(self):
+        _, config = self.canary_configuration()
+        schedule = config.requests[0].bind(config.manifest, lambda _: None).target
+        failures = {schedule, "/teams/roster?season=2027", "/ratings/history?date=2027-01-09&season=2027",
+                    config.requests[3].bind(config.manifest, lambda _: None).target}
+        self.exercise_canary(failures, "budget-paused")
+
+    def test_canary_rejects_resume_after_expiry(self):
+        _, config = self.canary_configuration()
+        schedule = config.requests[0].bind(config.manifest, lambda _: None).target
+        self.exercise_canary({schedule}, "", expire=True)
+
+    def test_canary_rejects_wrong_schedule_teams(self):
+        self.exercise_canary(set(), "canary-schedule-mismatch", mismatched=True)
+
+    def test_late_canary_invocation_clips_transport_deadline_to_expiry(self):
+        _, config = self.canary_configuration()
+        doc = self.canary_approval(config)
+        clock = FakeClock(CANARY_NOW)
+        clock.advance(45 * 60 - 5)
+        calls = []
+
+        def authorization():
+            return Authorization.read(doc, config, "canary", clock.now)
+
+        def transport(target, deadline):
+            calls.append(target)
+            self.assertEqual(deadline, 45 * 60 - 0.25)
+            clock.advance(4)
+            return info()
+
+        config.ledger.mkdir(mode=0o700)
+        with account_session(config.ledger) as ledger, acquisition_store(config.state, config.manifest) as store:
+            result = run_work(ledger, store, config, authorization, transport, clock, clock.advance)
+            self.assertEqual(result["status"], "canary-stopped")
+            self.assertEqual(calls, ["/info"])
+            clock.advance(2)
+            with self.assertRaises(Rejected):
+                run_work(ledger, store, config, authorization, transport, clock, clock.advance)
+            self.assertEqual(ledger.latest_id(), 1)
+
+    def test_activation_rejects_changed_canary_sequence_time_or_capacity(self):
+        document, config = self.canary_configuration()
+        doc = self.canary_approval(config)
+        self.assertEqual(Authorization.read(doc, config, "canary", CANARY_NOW).budget.job_limit, 18)
+        for changes in ({"expires": stamp(CANARY_NOW + timedelta(minutes=46))},
+                        {"workspace_bytes": MAX_CANARY_BYTES + 1},
+                        {"budget": doc["budget"] | {"job_limit": 19}}):
+            with self.assertRaises(Rejected):
+                Authorization.read(doc | changes, config, "canary", CANARY_NOW)
+        legs = document["canary_requests"]
+        for altered in (legs[:-1], [legs[1], legs[0], *legs[2:]], [*legs, legs[-1]],
+                        [*legs[:6], legs[6] | {"game_id": 999}, *legs[7:]],
+                        [*legs[:2], legs[2] | {"day": "2027-01-08"}, *legs[3:]]):
+            with self.assertRaisesRegex(Rejected, "exact approved"):
+                Configuration.from_document(document | {"canary_requests": altered})
         with self.assertRaises(Rejected):
-            Authorization.read(doc | {"expires": stamp(NOW + timedelta(minutes=46))}, config, "canary", NOW)
-        with self.assertRaises(Rejected):
-            Authorization.read(doc | {"workspace_bytes": MAX_CANARY_BYTES + 1}, config, "canary", NOW)
-        wide = replace(config, requests=(replace(QUERY, stop=QUERY.stop + timedelta(days=1)),))
-        with self.assertRaises(Rejected):
-            Authorization.read(doc, wide, "canary", NOW)
-        with self.assertRaises(Rejected):
-            Authorization.read(doc, config, "shadow", NOW)
+            Authorization.read(doc, config, "shadow", CANARY_NOW)
 
     def test_kernel_clock_query_and_untrusted_signals(self):
         self.assertIsNone(clock_uncertainty(0, STA_UNSYNC, 0, 10))

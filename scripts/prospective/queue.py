@@ -12,6 +12,7 @@ TICK = timedelta(minutes=15)
 REPAIR_LIMIT = timedelta(days=7)
 WINDOW_TAIL = timedelta(hours=2)
 ACCOUNT, SCHEDULE, SNAPSHOT, INITIAL, CORRECTION, BACKGROUND = range(-1, 5)
+MANUAL_CANARY = 5
 RUN_ATTEMPTS = 120
 RUN_SECONDS = 600
 SCHEDULE_INTERVAL_HOURS = 2
@@ -89,10 +90,10 @@ class Queue:
         return [Slot.from_row(row) for row in self.db.execute(
             "SELECT q.id,q.due,q.expires,q.priority,q.query,q.depth,q.durable FROM due_slots q "
             "LEFT JOIN due_slots d ON d.id=q.dependency "
-            "WHERE q.disposition IS NULL AND q.ready<=? AND q.expires>=? "
+            "WHERE q.priority<>? AND q.disposition IS NULL AND q.ready<=? AND q.expires>=? "
             "AND (q.dependency IS NULL OR d.disposition IS NOT NULL) "
             "ORDER BY q.priority,q.due,q.id LIMIT ?",
-            (stamp(now), stamp(now), limit),
+            (MANUAL_CANARY, stamp(now), stamp(now), limit),
         )]
 
     def ready(self, slot_id, now):

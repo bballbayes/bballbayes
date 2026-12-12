@@ -11,7 +11,7 @@ from scripts.prospective.contracts import (
     UnavailableGame, digest, parse_stamp, stamp, utc,
 )
 from scripts.prospective.ledger import SHARED_LIMIT
-from scripts.prospective.queue import ACCOUNT, RUN_ATTEMPTS, RUN_SECONDS, Slot
+from scripts.prospective.queue import ACCOUNT, MANUAL_CANARY, RUN_ATTEMPTS, RUN_SECONDS, Slot
 from scripts.s05r_preflight import checked_account, check_remaining_header
 
 CLOCK_LIMIT = timedelta(seconds=2)
@@ -189,6 +189,9 @@ class Dispatcher:
             raise
         self.last_start = committed.elapsed
         limit = committed.elapsed + ATTEMPT_SECONDS
+        if slot.priority == MANUAL_CANARY:
+            limit = min(limit, committed.elapsed + (
+                permit.expires - committed.now - committed.uncertainty).total_seconds())
         limit = min(limit, deadline) if deadline is not None else limit
         try:
             if committed.elapsed >= limit:
@@ -229,6 +232,9 @@ class Dispatcher:
                 type(expected_bytes) is not int or expected_bytes != len(body)):
             raise Rejected("Response did not match the declared byte count.")
         finished = self.clock()
+        if slot.priority == MANUAL_CANARY and (
+                not finished.trusted or finished.now + finished.uncertainty >= self.permit().expires):
+            raise Rejected("Canary receipt exceeded the trusted approval window.")
         duration = finished.elapsed - started.elapsed
         wall = finished.now - started.now
         if duration < 0 or wall < timedelta(0) or abs(wall.total_seconds() - duration) > CLOCK_LIMIT.total_seconds():

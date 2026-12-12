@@ -1,14 +1,18 @@
 """Owner-controlled configuration and explicit, expiring activation records."""
 
 from dataclasses import dataclass, fields
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from hashlib import sha256
+import json
 from pathlib import Path
 import os
 import re
 import stat
 
-from scripts.prospective.contracts import PARTITION, Manifest, Rejected, Request, UnavailableGame, decode_json, digest, parse_stamp
+from scripts.prospective.contracts import (
+    CLASS_ROUTES, GAME_ROUTES, INFO, PARTITION, RATINGS, ROSTER, SEASON, UTC, Manifest, Rejected, Request,
+    UnavailableGame, decode_json, digest, integer, parse_stamp,
+)
 from scripts.prospective.dispatcher import Permit
 from scripts.prospective.ledger import Budget
 
@@ -16,6 +20,19 @@ MAX_CONFIGURATION_BYTES = 65536
 MAX_CANARY_ATTEMPTS = 18
 MAX_CANARY_BYTES = 512 * 1024**2
 MAX_CANARY_DURATION = timedelta(minutes=45)
+CANARY_ROUTES = (INFO, "/games", ROSTER, RATINGS, "/games/teams", "/games/players", *GAME_ROUTES, *CLASS_ROUTES)
+
+
+def canary_requests(day, games):
+    start = datetime.combine(day, time.min, UTC)
+    # The provider window is inclusive, so exclude the next UTC midnight.
+    stop = start + timedelta(days=1, microseconds=-1)
+    return (
+        Request("/games", SEASON, start, stop), Request(ROSTER, SEASON), Request(RATINGS, SEASON, day=day),
+        Request("/games/teams", SEASON, start, stop), Request("/games/players", SEASON, start, stop),
+        *(Request(route, game_id=game[0]) for route in GAME_ROUTES for game in games),
+        *(Request(route, SEASON) for route in CLASS_ROUTES),
+    )
 
 
 def read_control(path):
@@ -94,11 +111,12 @@ class Configuration:
     active_start: datetime
     active_stop: datetime
     requests: tuple[Request, ...]
+    canary_games: tuple[tuple[int, int, int], ...]
 
     @classmethod
     def from_document(cls, doc):
         exact_fields(doc, ("manifest", "ledger", "state", "approval", "planner_uid", "broker_uid", "canary_uid",
-                           "active_start", "active_stop", "canary_requests"))
+                           "active_start", "active_stop", "canary_requests", "canary_games"))
         principals = tuple(doc[key] for key in ("planner_uid", "broker_uid", "canary_uid"))
         if not all(map(positive_uid, principals)) or len(set(principals)) != 3:
             raise Rejected("Use distinct unprivileged planner, dispatcher and canary roles.")
@@ -111,20 +129,26 @@ class Configuration:
         begin, end = parse_stamp(doc["active_start"]), parse_stamp(doc["active_stop"])
         if not manifest.start <= begin < end <= manifest.stop:
             raise Rejected("Active-season window is outside the approved manifest.")
-        requests = doc["canary_requests"]
-        if not isinstance(requests, list) or len(requests) > MAX_CANARY_ATTEMPTS - 2:
-            raise Rejected("Canary must declare a finite ordered request list.")
-        import json
+        requests, games = doc["canary_requests"], doc["canary_games"]
+        if not isinstance(requests, list) or not isinstance(games, list):
+            raise Rejected("Canary requires an ordered request and game list.")
+        if games and (len(games) != 2 or any(
+                not isinstance(game, list) or len(game) != 3
+                or not all(integer(value) and value <= 2147483647 for value in game)
+                or game[1] == game[2] for game in games) or games[0][0] == games[1][0]):
+            raise Rejected("Canary requires two distinct reviewed game and team identities.")
         typed = tuple(Request.decode(json.dumps(request)) for request in requests)
-        if len({request.encoded() for request in typed}) != len(typed) or any(
-                request.route == "/info" or request.route not in manifest.routes for request in typed):
-            raise Rejected("Canary list contains duplicate legs or an unsupported route.")
+        if bool(typed) != bool(games) or (typed and (
+                typed[0].start is None
+                or typed != canary_requests(typed[0].start.date(), games)
+                or set(manifest.routes) != set(CANARY_ROUTES))):
+            raise Rejected("Canary must pin the exact approved request sequence.")
         for request in typed:
             try:
                 request.bind(manifest, lambda _: None)
             except UnavailableGame:
                 pass  # Require fresh accepted game evidence immediately before transport.
-        return cls(digest(doc), manifest, *paths, *principals, begin, end, typed)
+        return cls(digest(doc), manifest, *paths, *principals, begin, end, typed, tuple(map(tuple, games)))
 
 
 @dataclass(frozen=True)
@@ -155,15 +179,13 @@ class Authorization:
 
 def check_canary(config, begin, expiry, permit, budget):
     requests = config.requests
-    windows = {(request.start, request.stop) for request in requests if request.start is not None}
-    game_ids = {request.game_id for request in requests if request.game_id is not None}
-    if (not requests or expiry - begin > MAX_CANARY_DURATION
-            or begin.strftime("%Y-%m") != expiry.strftime("%Y-%m")
+    if (not requests or requests[0].start is None or requests != canary_requests(requests[0].start.date(), config.canary_games)
+            or expiry - begin > MAX_CANARY_DURATION
+            or begin.strftime("%Y-%m") != expiry.strftime("%Y-%m") or budget.month != begin.strftime("%Y-%m")
+            or requests[0].stop >= begin
             or type(budget.job_limit) is not int
             or not len(requests) + 2 <= budget.job_limit <= MAX_CANARY_ATTEMPTS
-            or permit.workspace_bytes > MAX_CANARY_BYTES or config.manifest.split_depth != 0
-            or len(windows) > 1 or any(stop - start > timedelta(days=1) for start, stop in windows)
-            or len(game_ids) > 2 or any(request.route == "/recruiting/portal" for request in requests)):
+            or permit.workspace_bytes > MAX_CANARY_BYTES or config.manifest.split_depth != 0):
         raise Rejected("The authenticated canary exceeds its finite scope.")
 
 
@@ -171,6 +193,6 @@ def code_sha256(root):
     files = sorted((root / "scripts" / "prospective").glob("*.py"))
     files.extend(root / path for path in (
         "tools/prospective_worker.py", "scripts/cbbd_cache.py", "scripts/check_cbbd_coverage.py",
-        "scripts/s05r_preflight.py",
+        "scripts/s05r_preflight.py", "scripts/cbbd_normalization.py",
     ))
     return digest([(str(path.relative_to(root)), sha256(path.read_bytes()).hexdigest()) for path in files])

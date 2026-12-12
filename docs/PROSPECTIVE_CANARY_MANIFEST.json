@@ -1,5 +1,5 @@
 {
-  "status": "proposed-owner-approval-required",
+  "status": "sequence-pinned-host-inputs-and-owner-approval-required",
   "partition": "prospective-2027",
   "schema_version": "cbbd-v1",
   "activation": "manual-one-shot-only",
@@ -17,29 +17,92 @@
   },
   "owner_must_pin": [
     "UTC start and expiry in one quota month",
-    "2027 season window and UTC matchup date",
-    "two known-final game IDs and reviewed team IDs baked into the request plan",
-    "endpoint contract and installed software SHA-256 digests",
+    "one completed UTC matchup day in ending year 2027 and the active-season window",
+    "two reviewed finals in exact order, each with provider game ID and expected home and away team IDs",
+    "private reviewed contract digest, installed software fingerprint and canonical dispatcher configuration digest",
     "authenticated entitlement, approved ledger cutover and disjoint account commitments",
-    "host rehearsal evidence and approved private storage root"
+    "accepted host rehearsal evidence and provisioned UIDs and private paths"
   ],
   "legs": [
-    {"route": "/info", "count": 1, "selection": "opening balance"},
-    {"route": "/games", "count": 1, "selection": "one UTC window explicitly scoped to season 2027"},
-    {"route": "/teams/roster", "count": 1, "selection": "season 2027"},
-    {"route": "/ratings/history", "count": 1, "selection": "season 2027 and one pinned UTC date"},
-    {"route": "/games/teams", "count": 1, "selection": "same pinned UTC window and season"},
-    {"route": "/games/players", "count": 1, "selection": "same pinned UTC window and season"},
-    {"route": "/plays/game/{gameId}", "count": 2, "selection": "only the two pinned and schedule-attested games"},
-    {"route": "/substitutions/game/{gameId}", "count": 2, "selection": "same two games"},
-    {"route": "/lineups/game/{gameId}", "count": 2, "selection": "same two games"},
-    {"route": "/recruiting/players", "count": 1, "selection": "recruiting class 2027"},
-    {"route": "/recruiting/teams", "count": 1, "selection": "recruiting class 2027"},
-    {"route": "/info", "count": 1, "selection": "closing balance and reset confirmation"}
+    {
+      "leg": 1,
+      "route": "/info",
+      "selection": "opening balance"
+    },
+    {
+      "leg": 2,
+      "route": "/games",
+      "selection": "one UTC window explicitly scoped to season 2027"
+    },
+    {
+      "leg": 3,
+      "route": "/teams/roster",
+      "selection": "season 2027"
+    },
+    {
+      "leg": 4,
+      "route": "/ratings/history",
+      "selection": "season 2027 and one pinned UTC date"
+    },
+    {
+      "leg": 5,
+      "route": "/games/teams",
+      "selection": "same pinned UTC window and season"
+    },
+    {
+      "leg": 6,
+      "route": "/games/players",
+      "selection": "same pinned UTC window and season"
+    },
+    {
+      "leg": 7,
+      "route": "/plays/game/{gameA}",
+      "selection": "only the two pinned and schedule-attested games"
+    },
+    {
+      "leg": 8,
+      "route": "/plays/game/{gameB}",
+      "selection": "only the two pinned and schedule-attested games"
+    },
+    {
+      "leg": 9,
+      "route": "/substitutions/game/{gameA}",
+      "selection": "same two games"
+    },
+    {
+      "leg": 10,
+      "route": "/substitutions/game/{gameB}",
+      "selection": "same two games"
+    },
+    {
+      "leg": 11,
+      "route": "/lineups/game/{gameA}",
+      "selection": "same two games"
+    },
+    {
+      "leg": 12,
+      "route": "/lineups/game/{gameB}",
+      "selection": "same two games"
+    },
+    {
+      "leg": 13,
+      "route": "/recruiting/players",
+      "selection": "recruiting class 2027"
+    },
+    {
+      "leg": 14,
+      "route": "/recruiting/teams",
+      "selection": "recruiting class 2027"
+    },
+    {
+      "leg": 15,
+      "route": "/info",
+      "selection": "closing balance and reset confirmation"
+    }
   ],
   "acceptance": [
-    "All 15 nominal legs have recorded dispositions and every retry consumes one remaining attempt.",
-    "Both /info responses reconcile Tier 6, UTC reset and shared provider balance within the declared metering interval; local attempts remain independently pinned.",
+    "15 ordered legs use unique durable slots under the original approval. Replay skips completed legs and retries consume the 18-attempt aggregate ceiling.",
+    "The opening and closing /info slots each require their own verified response inside the original window. They reconcile Tier 6, UTC reset and shared balance within the declared metering interval.",
     "Both pinned finals are present in the scoped schedule. Report schedule, team and player box-side completeness against four expected game sides.",
     "Report plays, substitution and lineup coverage against two games and four game sides. Report coordinate coverage against the documented eligible-shots denominator.",
     "Report roster and ratings coverage against the two games' reviewed teams and report recruiting row and class coverage separately. Preserve nulls and empties.",
@@ -50,5 +113,6 @@
     "protected ending year 2026",
     "transfer portal until the movement-cycle scope is separately approved",
     "persistent timers, late catch-up, model fitting and qualification"
-  ]
+  ],
+  "reviewed_software_sha256": "80e0ccebd774da15120e0afcc1cd4214505389ac760d8f3cbe429366f300639c"
 }

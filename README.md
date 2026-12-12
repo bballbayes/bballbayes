@@ -55,7 +55,7 @@ The tests create their own ledger, capture directory, synthetic sentinels, local
 
 ### S07.P03 offline workstation checks
 
-The [workstation rehearsal](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md) documents the inactive units, owner-controlled configuration, host-only probe and [finite canary proposal](docs/PROSPECTIVE_CANARY_MANIFEST.json). Run repository verification without loading credentials, opening the operational ledger or changing a service.
+The [workstation rehearsal](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md) documents the inactive units, owner-controlled configuration, accepted host probe, [15-leg canary policy](docs/PROSPECTIVE_CANARY_MANIFEST.json) and [owner provisioning runbook](docs/PROSPECTIVE_CANARY_PROVISIONING.md). Run repository verification without loading credentials, opening the operational ledger or changing a service.
 
 ```bash
 env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline" python3 -m unittest discover -s tests -p 'test_prospective*.py' -v
@@ -63,7 +63,8 @@ python3 tools/check.py
 systemd-analyze --man=no verify deploy/prospective/bballbayes-prospective*
 systemd-analyze --user --man=no verify deploy/prospective/bballbayes-prospective-tick.{service,timer}
 systemd-analyze calendar --iterations=3 '*-*-* *:00/15:00 UTC'
-git diff --check eda84f440f5bbfd8921f1fd7e84100819f41c6ae
+git diff --check 00a8e446c9b0cbbe4a70507625c07980fd4b3bfa
+sha256sum docs/validation_config.json
 git fsck --full --no-dangling
 ```
 

@@ -1,14 +1,17 @@
 """Single-tick and finite manual-canary orchestration for the production broker."""
 
-from scripts.prospective.contracts import INFO, Rejected, Request
+from scripts.prospective.configuration import check_canary
+from scripts.prospective.contracts import INFO, Rejected, Request, parse_stamp
 from scripts.prospective.dispatcher import Dispatcher
 from scripts.prospective.monitoring import last_health, report
 from scripts.s05r_preflight import PROJECT_ATTEMPT_LIMIT
-from scripts.prospective.queue import RUN_ATTEMPTS, RUN_SECONDS, SCHEDULE, Slot
+from scripts.prospective.queue import MANUAL_CANARY, RUN_ATTEMPTS, RUN_SECONDS, Slot
 
 
 def run_work(ledger, store, config, authorization, transport, clock, wait):
     approved = authorization()
+    if approved.mode == "canary":
+        check_canary(config, approved.begin, approved.permit.expires, approved.permit, approved.budget)
 
     def current_permit():
         present = authorization()
@@ -27,7 +30,21 @@ def run_work(ledger, store, config, authorization, transport, clock, wait):
     if ledger.incident():
         return report(store, ledger, clock().now, approved.budget,
                       previous=previous, audited=audit, status="incident", capacity=approved.permit.workspace_bytes)
-    began = clock().elapsed
+    reading = dispatcher.check()
+    deadline = reading.elapsed + RUN_SECONDS
+    if approved.mode == "canary":
+        deadline = min(deadline, reading.elapsed + (
+            approved.permit.expires - reading.now - reading.uncertainty).total_seconds())
+        status = canary(dispatcher, config, approved, clock, wait, deadline)
+    else:
+        status = shadow_tick(dispatcher, config, approved, clock, wait, deadline)
+    return report(store, ledger, clock().now, approved.budget, previous=previous, audited=audit, status=status,
+                  capacity=approved.permit.workspace_bytes)
+
+
+def shadow_tick(dispatcher, config, approved, clock, wait, deadline):
+    ledger = dispatcher.ledger
+    store = dispatcher.store
     account = dispatcher.probe_slot()
     account_attempts = 0
     if store.queue.disposition(account.id) in {"interrupted", "retries-exhausted", "retry-window-expired"}:
@@ -35,24 +52,16 @@ def run_work(ledger, store, config, authorization, transport, clock, wait):
     if store.queue.disposition(account.id) != "verified":
         dispatcher.add(account)
         if not store.queue.ready(account.id, clock().now):
-            return report(store, ledger, clock().now, approved.budget,
-                          previous=previous, audited=audit, status="account-waiting", capacity=approved.permit.workspace_bytes)
+            return "account-waiting"
         reserve = ledger.reserve(approved.budget, clock().now, 1, 0, config.manifest.sha256)
         try:
-            account_attempts = int(send_with_pacing(dispatcher, reserve, account, wait, began + RUN_SECONDS))
+            account_attempts = int(send_with_pacing(dispatcher, reserve, account, wait, deadline))
         finally:
             ledger.release(reserve)
         if store.queue.disposition(account.id) != "verified":
-            return report(store, ledger, clock().now, approved.budget,
-                          previous=previous, audited=audit, status="account-unverified", capacity=approved.permit.workspace_bytes)
-    if approved.mode == "canary":
-        status = canary(dispatcher, config, approved, clock, wait, began + RUN_SECONDS)
-    else:
-        dispatcher.plan_tick(approved.begin, config.active_start, config.active_stop)
-        status = shadow(dispatcher, config, approved, clock, wait, began + RUN_SECONDS,
-                        RUN_ATTEMPTS - account_attempts)
-    return report(store, ledger, clock().now, approved.budget, previous=previous, audited=audit, status=status,
-                  capacity=approved.permit.workspace_bytes)
+            return "account-unverified"
+    dispatcher.plan_tick(approved.begin, config.active_start, config.active_stop)
+    return shadow(dispatcher, config, approved, clock, wait, deadline, RUN_ATTEMPTS - account_attempts)
 
 
 def send_with_pacing(dispatcher, reservation, slot, wait, deadline):
@@ -92,31 +101,50 @@ def shadow(dispatcher, config, approved, clock, wait, deadline, remaining):
 
 def canary(dispatcher, config, approved, clock, wait, deadline):
     """Only the frozen, ordered explicit legs, with no scheduling or expansion."""
-    legs = (*config.requests, Request(INFO))
+    legs = (Request(INFO), *config.requests, Request(INFO))
     for index, request in enumerate(legs):
-        is_closing_probe = request.route == INFO
-        completed = "verified" if is_closing_probe else "captured"
-        slot = Slot.create(request, approved.begin, SCHEDULE,
+        is_probe = request.route == INFO
+        completed = "verified" if is_probe else "captured"
+        slot = Slot.create(request, approved.begin, MANUAL_CANARY,
                            series=f"canary-{config.pin}-{approved.identity}-{index}")
         slot = Slot(slot.id, slot.due, approved.permit.expires, slot.priority, request, 0, False)
         disposition = dispatcher.queue.disposition(slot.id)
-        if disposition == completed:
-            continue
-        if disposition is not None or dispatcher.ledger.incident() or clock().elapsed >= deadline - 2:
-            return "canary-stopped"
-        dispatcher.add(slot)
-        reading = clock()
-        if not dispatcher.queue.ready(slot.id, reading.now):
-            return "canary-waiting"
-        if not is_closing_probe and not reserve_capacity(dispatcher.ledger, approved.budget, reading.now):
-            return "budget-paused"
-        reservation = dispatcher.ledger.reserve(approved.budget, reading.now, 1, int(not is_closing_probe),
-                                                config.manifest.sha256)
-        try:
-            if not send_with_pacing(dispatcher, reservation, slot, wait, deadline):
+        if disposition != completed:
+            if disposition is not None or dispatcher.ledger.incident() or clock().elapsed >= deadline - 2:
+                return "canary-stopped"
+            dispatcher.add(slot)
+            reading = clock()
+            if not dispatcher.queue.ready(slot.id, reading.now):
                 return "canary-waiting"
-        finally:
-            dispatcher.ledger.release(reservation)
-        if dispatcher.queue.disposition(slot.id) != completed:
-            return "canary-incomplete"
+            _, issued = dispatcher.ledger.month_counts(approved.budget.month)
+            reserved, _ = dispatcher.ledger.reserved(approved.budget.month)
+            if (issued + reserved + len(legs) - index > approved.budget.job_limit
+                    or (not is_probe and not reserve_capacity(dispatcher.ledger, approved.budget, reading.now))):
+                return "budget-paused"
+            reservation = dispatcher.ledger.reserve(approved.budget, reading.now, 1, int(not is_probe),
+                                                    config.manifest.sha256)
+            try:
+                if not send_with_pacing(dispatcher, reservation, slot, wait, deadline):
+                    return "canary-waiting"
+            finally:
+                dispatcher.ledger.release(reservation)
+            if dispatcher.queue.disposition(slot.id) != completed:
+                return "canary-incomplete"
+        history = dispatcher.ledger.attempts(slot.id)
+        if not history or history[-1][1] is None:
+            raise Rejected("Canary disposition lacks a completed ledger attempt.")
+        attempt, result = history[-1]
+        if is_probe:
+            observed = dispatcher.ledger.db.execute(
+                "SELECT observed FROM prospective_balances WHERE request_id=?", (attempt,),
+            ).fetchone()
+            if (result["outcome"] != "verified" or observed != (result["received"],)
+                    or not approved.begin <= parse_stamp(observed[0]) <= clock().now
+                    or parse_stamp(observed[0]) >= approved.permit.expires):
+                raise Rejected("Canary requires its own verified account evidence within the approval.")
+        if index == 1:
+            for game_id, home, away in config.canary_games:
+                game = dispatcher.store.game(game_id, schedule_attempt=attempt)
+                if game is None or game.status != "final" or (game.home, game.away) != (home, away):
+                    return "canary-schedule-mismatch"
     return "canary-complete"
