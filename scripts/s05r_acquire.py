@@ -270,11 +270,15 @@ def capture_body(response, path, result, deadline, key):
 
 def request_data(db, root, raw, endpoint, params, key, ids, remaining, limit, reset, evidence_hash,
                  *, work_package=WORK_PACKAGE, validate=None, workspace_limit=None,
-                 raw_limit=None, reset_buffer=timedelta(days=7), split_large=False):
+                 raw_limit=None, reset_buffer=timedelta(days=7), split_large=False, approved_date=None):
     now = utc_now()
     if now + reset_buffer >= reset:
         raise Stop("The current UTC quota month is too close to reset for this request.")
     total, raw_used = storage_room(root, raw, workspace_limit=workspace_limit, raw_limit=raw_limit)
+    if approved_date is not None:
+        now = utc_now()
+        if now.date() != approved_date or now + reset_buffer >= reset:
+            raise Stop("The dated approval or quota window expired before reservation.")
     with db:
         request_id = db.execute(
             "INSERT INTO requests(quota_month, work_package, endpoint, params_json, metered, "
