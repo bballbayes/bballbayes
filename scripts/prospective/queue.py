@@ -128,6 +128,14 @@ class Queue:
                     continue
                 query = slot.request.encoded()
                 if query not in recoveries:
+                    pending = self.db.execute(
+                        "SELECT q.id FROM due_slots q JOIN recovery_links r ON r.recovery=q.id "
+                        "WHERE q.query=? AND q.disposition IS NULL AND q.expires>=? LIMIT 1",
+                        (query, stamp(now)),
+                    ).fetchone()
+                    if pending is not None:
+                        recoveries[query] = pending[0]
+                if query not in recoveries:
                     recovery = Slot.create(slot.request, now, CORRECTION, series="recovery")
                     self.insert(recovery)
                     recoveries[query] = recovery.id
@@ -155,6 +163,27 @@ class Queue:
             self.insert(child)
         self.finish(slot.id, "saturated-split")
 
+    def late_watch(self, manifest, now):
+        if "/games" not in manifest.routes or not manifest.start <= now < manifest.stop:
+            return
+        day = datetime.combine(now.date(), time(9), UTC)
+        if now < day:
+            return
+        rows = self.db.execute(
+            "SELECT DISTINCT substr(json_extract(row_json,'$.startDate'),1,10) FROM games "
+            "WHERE json_extract(row_json,'$.status') IN ('scheduled','in_progress','postponed') "
+            "AND substr(json_extract(row_json,'$.startDate'),1,10) BETWEEN ? AND ?",
+            ((day - timedelta(days=7)).date().isoformat(), (day - timedelta(days=4)).date().isoformat()),
+        ).fetchall()
+        with self.db:
+            for (date_text,) in rows:
+                lower = datetime.fromisoformat(date_text).replace(tzinfo=UTC)
+                start, stop = max(lower, manifest.start), min(lower + timedelta(days=1), manifest.stop)
+                if start < stop:
+                    slot = Slot.create(Request("/games", SEASON, start, stop), day, BACKGROUND,
+                                       series="late-final-watch", durable=True)
+                    self.insert(slot)
+
     def game_followups(self, manifest, game, observed):
         for ordinal, offset in enumerate((timedelta(hours=2), timedelta(days=1), timedelta(days=7))):
             due = observed + offset
@@ -169,14 +198,18 @@ class Queue:
                     self.insert(slot, dependency)
                     dependency = slot.id
         day = datetime.combine(game.tip.date(), time(), UTC)
-        base = day + timedelta(days=1, hours=8)
+        regular = day + timedelta(days=1, hours=8)
+        late = observed > regular
+        # Form one late box cohort per UTC quarter-hour for each affected game day.
+        minutes = 15 - (observed.minute % 15)
+        base = observed.replace(second=0, microsecond=0) + timedelta(minutes=minutes) if late else regular
         start, stop = max(day, manifest.start), min(day + timedelta(days=1), manifest.stop)
         for ordinal, days in enumerate((0, 1, 7)):
             for route in ("/games/teams", "/games/players"):
                 if route in manifest.routes and base + timedelta(days=days) < manifest.stop:
                     slot = Slot.create(Request(route, SEASON, start, stop), base + timedelta(days=days),
                                        INITIAL if ordinal == 0 else CORRECTION,
-                                       series=f"box-{ordinal}", durable=True)
+                                       series=f"{'late-box' if late else 'box'}-{ordinal}", durable=True)
                     self.insert(slot)
 
 

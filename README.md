@@ -53,6 +53,20 @@ git fsck --full --no-dangling
 
 The tests create their own ledger, capture directory, synthetic sentinels, local Unix frames and simulated clock. Do not point them at the operational account state. Service configuration and authenticated canary execution are separate work packages.
 
+### S07.P03 offline workstation checks
+
+The [workstation rehearsal](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md) documents the inactive units, owner-controlled configuration, host-only probe and [finite canary proposal](docs/PROSPECTIVE_CANARY_MANIFEST.json). Run repository verification without loading credentials, opening the operational ledger or changing a service.
+
+```bash
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline" python3 -m unittest discover -s tests -p 'test_prospective*.py' -v
+python3 tools/check.py
+systemd-analyze --man=no verify deploy/prospective/bballbayes-prospective*
+systemd-analyze --user --man=no verify deploy/prospective/bballbayes-prospective-tick.{service,timer}
+systemd-analyze calendar --iterations=3 '*-*-* *:00/15:00 UTC'
+git diff --check eda84f440f5bbfd8921f1fd7e84100819f41c6ae
+git fsck --full --no-dangling
+```
+
 ## CBBD coverage diagnostic
 
 [`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) accepts only approved development ending years 2017–2025 and defaults to that range. It uses Python 3.10 or later and the standard library.

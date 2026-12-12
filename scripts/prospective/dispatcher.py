@@ -8,7 +8,7 @@ import stat
 
 from scripts.prospective.contracts import (
     INFO, MAX_BYTES, PARTITION, Rejected, Request, ScopedSchemaViolation, ScopeViolation,
-    digest, parse_stamp, stamp, utc,
+    UnavailableGame, digest, parse_stamp, stamp, utc,
 )
 from scripts.prospective.ledger import SHARED_LIMIT
 from scripts.prospective.queue import ACCOUNT, RUN_ATTEMPTS, RUN_SECONDS, Slot
@@ -105,6 +105,8 @@ class Dispatcher:
     def plan_tick(self, activation, active_start, active_stop):
         now = self.check().now
         self.queue.materialize(self.store.manifest, activation, now, active_start, active_stop)
+        if active_start <= now < active_stop:
+            self.queue.late_watch(self.store.manifest, now)
         self.queue.expire(now)
 
     def probe_slot(self, *, recovery=False):
@@ -131,26 +133,32 @@ class Dispatcher:
             return 0
         return PACING_SECONDS - (reading.now - parse_stamp(prior)).total_seconds()
 
-    def run(self, reservation, wait):
+    def run(self, reservation, wait, *, deadline=None):
         """Drain a bounded tranche using only an injected fixture transport and clock."""
         began = self.check().elapsed
+        deadline = began + RUN_SECONDS if deadline is None else min(deadline, began + RUN_SECONDS)
         attempts = 0
         while attempts < RUN_ATTEMPTS:
             reading = self.check()
-            if reading.elapsed - began + PACING_SECONDS >= RUN_SECONDS:
+            if reading.elapsed + PACING_SECONDS >= deadline:
                 break
             due = self.queue.pending(reading.now, limit=1)
             if not due or not self.ledger.remaining(reservation):
                 break
             delay = self.pacing_delay(reading)
             if delay > 0:
-                if reading.elapsed + delay - began >= RUN_SECONDS:
+                if reading.elapsed + delay >= deadline:
                     break
                 wait(delay)
                 if self.check().elapsed < reading.elapsed + delay:
                     raise Rejected("Dispatcher pacing clock did not advance.")
                 continue
-            self.send(reservation, due[0], deadline=began + RUN_SECONDS)
+            try:
+                self.send(reservation, due[0], deadline=deadline)
+            except UnavailableGame:
+                with self.store.db:
+                    self.queue.finish(due[0].id, "schedule-no-longer-final")
+                continue
             attempts += 1
             if self.ledger.incident():
                 break
@@ -190,6 +198,11 @@ class Dispatcher:
                 raise TimeoutError
         except (TimeoutError, ConnectionError):
             response = None
+        except Rejected:
+            result = {"outcome": "transport-policy-denied", "incident": "transport-policy"}
+            self.ledger.finish(attempt, result)
+            self.apply_result(slot, attempt, result)
+            return result
         self.hook("send")
         try:
             result, balance = self.process(attempt, slot, bound, started, committed, response)
@@ -210,15 +223,10 @@ class Dispatcher:
         if response is None:
             return self.retry_result(attempt, 0, "temporary-transport"), None
         status = response.status
-        if status in TRANSIENT_STATUS or (status == 429 and response.rate_limit == CONCURRENT):
-            return self.retry_result(attempt, response.retry_after_seconds, "temporary-http", status), None
-        if status != 200:
-            code = MONTHLY if status == 429 and response.rate_limit == MONTHLY else "http-stop"
-            return {"outcome": code, "incident": code, "http_status": status}, None
-
-        body = bounded_body(response.chunks)
+        body = bounded_body(response.chunks) if status == 200 else b""
         expected_bytes = response.expected_bytes
-        if expected_bytes is not None and (type(expected_bytes) is not int or expected_bytes != len(body)):
+        if status == 200 and expected_bytes is not None and (
+                type(expected_bytes) is not int or expected_bytes != len(body)):
             raise Rejected("Response did not match the declared byte count.")
         finished = self.clock()
         duration = finished.elapsed - started.elapsed
@@ -229,18 +237,27 @@ class Dispatcher:
             raise Rejected("Receipt crossed the UTC quota boundary.")
         received = stamp(finished.now)
         balance = check_remaining_header(response.remaining, SHARED_LIMIT)
-        expected = self.ledger.provider_balance(self.budget.month, attempt)
-        if balance is not None and expected is not None and balance != expected:
-            raise Rejected("Provider quota evidence disagrees with the issued metered count.")
         route = bound.request.route
+        self.ledger.validate_provider_balance(self.budget.month, attempt, balance,
+                                              successful_metered=status == 200 and route != INFO)
+        if status in TRANSIENT_STATUS or (status == 429 and response.rate_limit == CONCURRENT):
+            result = self.retry_result(attempt, response.retry_after_seconds, "temporary-http", status)
+            return result | {"received": received}, balance if finished.trusted else None
+        if status != 200:
+            code = MONTHLY if status == 429 and response.rate_limit == MONTHLY else "http-stop"
+            result = {"outcome": code, "incident": code, "http_status": status}
+            if balance is not None and finished.trusted:
+                return result | {"received": received}, balance
+            return result, None
         if route == INFO:
             account = checked_account(body, finished.now)
             balance = account["remaining_calls"] if balance is None else balance
-            if (not finished.trusted or account["tier"] != "Tier 6"
-                    or account["remaining_calls"] != balance
-                    or (expected is not None and expected != balance)):
-                raise Rejected("Account response disagrees with the approved tier or metered balance.")
+            if not finished.trusted or account["tier"] != "Tier 6" or account["remaining_calls"] != balance:
+                raise Rejected("Account response disagrees with the approved tier or shared balance.")
+            self.ledger.validate_provider_balance(self.budget.month, attempt, balance)
             return {"outcome": "verified", "received": received, "http_status": 200}, balance
+        if not finished.trusted:
+            balance = None
         available = stamp(finished.now + finished.uncertainty) if finished.trusted else None
         receipt = {
             "slot": slot.id, "attempt": attempt, "target": bound.target, "route": route, "method": "GET",
@@ -307,7 +324,7 @@ class Dispatcher:
                 disposition = "retries-exhausted" if "retry_at" in result else result["outcome"]
                 self.queue.finish(slot.id, disposition, attempt if disposition == "captured" else None)
 
-    def recover(self):
+    def recover(self, *, audit=True):
         """Reconcile durable stages and dispositions before allowing further sends."""
         for attempt, slot_id, target, started, manifest in self.ledger.unresolved():
             if manifest != self.store.manifest.sha256:
@@ -358,7 +375,8 @@ class Dispatcher:
         for (reservation,) in self.ledger.reservations_with_capacity(self.store.manifest.sha256):
             self.ledger.release(reservation)
         try:
-            self.store.verify(self.ledger)
+            if audit:
+                self.store.verify(self.ledger)
         except (OSError, ValueError):
             self.ledger.latch("restore-integrity")
             raise

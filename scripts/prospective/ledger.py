@@ -1,11 +1,13 @@
 """Transactional extension of the shared account ledger for offline dispatch."""
 
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import timedelta
+import sqlite3
+import stat
 
-from scripts.cbbd_cache import canonical_json
-from scripts.prospective.contracts import INFO, Rejected, decode_json, integer, stamp, utc
+from scripts.cbbd_cache import canonical_json, require_private
+from scripts.prospective.contracts import INFO, Rejected, decode_json, integer, parse_stamp, stamp, utc
 from scripts.prospective.filesystem import private_root
 from scripts.s05r_preflight import PROJECT_ATTEMPT_LIMIT, next_reset, open_ledger, serial_pilot
 
@@ -70,20 +72,33 @@ class Budget:
 
 
 @contextmanager
-def account_session(directory):
+def account_session(directory, *, allow_migration=True):
     """Share the existing flock for the full lifetime of the dispatcher."""
+    if not allow_migration and not all((directory / name).is_file() for name in ("requests.sqlite3", "pilot.lock")):
+        raise Rejected("A separately approved account ledger cutover is required.")
     directory = private_root(directory)
-    with serial_pilot(directory), closing(open_ledger(directory)) as db:
-        db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA synchronous=FULL")
-        exists = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE name='prospective_ledger_schema'"
-        ).fetchone()
-        if not exists:
-            db.executescript(MIGRATION)
-        if db.execute("SELECT version FROM prospective_ledger_schema").fetchall() != [(1,)]:
-            raise Rejected("Unknown prospective ledger version.")
-        yield Ledger(db)
+    with serial_pilot(directory):
+        if allow_migration:
+            db = open_ledger(directory)
+        else:
+            path = directory / "requests.sqlite3"
+            require_private(path, stat.S_IFREG)
+            db = sqlite3.connect(f"{path.as_uri()}?mode=rw", uri=True)
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            db.execute("PRAGMA synchronous=FULL")
+            exists = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='prospective_ledger_schema'"
+            ).fetchone()
+            if not exists:
+                if not allow_migration:
+                    raise Rejected("Apply the separately approved account ledger cutover first.")
+                db.executescript(MIGRATION)
+            if db.execute("SELECT version FROM prospective_ledger_schema").fetchall() != [(1,)]:
+                raise Rejected("Unknown prospective ledger version.")
+            yield Ledger(db)
+        finally:
+            db.close()
 
 
 class Ledger:
@@ -138,22 +153,19 @@ class Ledger:
         ).fetchone()[0]
 
     def shared_remaining(self, budget, now):
-        from scripts.prospective.contracts import parse_stamp
-
         rows = self.db.execute(
-            "SELECT b.request_id,b.observed,b.remaining,r.endpoint FROM prospective_balances b "
+            "SELECT b.request_id,b.observed,b.remaining,r.endpoint,r.result_json FROM prospective_balances b "
             "JOIN requests r ON r.id=b.request_id WHERE r.quota_month=? ORDER BY b.request_id DESC",
             (budget.month,),
         )
-        bounds = [budget.dashboard_remaining - self.metered_after(budget.month, budget.dashboard_through_id)]
-        fresh_info = False
-        for request_id, observed, remaining, endpoint in rows:
-            if timedelta(0) <= now - parse_stamp(observed) <= LEASE_WINDOW:
-                fresh_info |= endpoint == INFO
-                bounds.append(remaining - self.metered_after(budget.month, request_id))
-        if not fresh_info:
+        dashboard = budget.dashboard_remaining - self.metered_after(budget.month, budget.dashboard_through_id)
+        fresh = [(key, value, route, decode_json(result).get("outcome"))
+                 for key, observed, value, route, result in rows
+                 if timedelta(0) <= now - parse_stamp(observed) <= LEASE_WINDOW]
+        if not any(route == INFO and outcome == "verified" for _, _, route, outcome in fresh):
             raise Rejected("A fresh verified shared balance is required.")
-        return min(bounds)
+        key, balance, _, _ = fresh[0]
+        return min(dashboard, balance - self.metered_after(budget.month, key))
 
     def check_budget(self, budget, now, attempts, metered):
         self.guard(now)
@@ -224,13 +236,38 @@ class Ledger:
                             (attempt_id, reservation, slot, ordinal, bound.target))
         return attempt_id
 
-    def provider_balance(self, month, preceding_id):
-        row = self.db.execute(
+    def provider_balance_range(self, month, attempt, *, successful_metered=False):
+        baseline = self.db.execute(
             "SELECT b.request_id,b.remaining FROM prospective_balances b JOIN requests r ON r.id=b.request_id "
             "WHERE r.quota_month=? AND b.request_id<? ORDER BY b.request_id DESC LIMIT 1",
-            (month, preceding_id),
+            (month, attempt),
         ).fetchone()
-        return None if row is None else row[1] - self.metered_after(month, row[0])
+        if baseline is None:
+            return None
+        cursor, balance = baseline
+        minimum_charge = int(successful_metered)
+        maximum_charge = 0
+        for key, serialized in self.db.execute(
+            "SELECT id,result_json FROM requests WHERE quota_month=? AND metered=1 AND id>? AND id<=?",
+            (month, cursor, attempt),
+        ):
+            outcome = decode_json(serialized) if serialized is not None else {}
+            if outcome.get("outcome") == "stopped-before-send":
+                continue
+            maximum_charge += 1
+            if key != attempt and outcome.get("http_status") == 200:
+                minimum_charge += 1
+        return max(0, balance - maximum_charge), balance - minimum_charge
+
+    def validate_provider_balance(self, month, attempt, balance, *, successful_metered=False):
+        expected = self.provider_balance_range(month, attempt, successful_metered=successful_metered)
+        if balance is not None and expected is not None and not expected[0] <= balance <= expected[1]:
+            raise Rejected("Provider balance is outside the reconciled metering interval.")
+
+    def transition_ready(self):
+        return (not self.unresolved() and self.incident() is None and self.db.execute(
+            "SELECT 1 FROM prospective_reservations WHERE remaining>0 LIMIT 1",
+        ).fetchone() is None)
 
     def finish(self, attempt_id, result, balance=None):
         with self.db:

@@ -32,7 +32,7 @@ def checked(result):
     return result
 
 
-def kernel_filesystem(read_only, writable):
+def kernel_filesystem(read_only, writable, readable_files=()):
     """Install a fail-closed Landlock policy in a dedicated worker process."""
     if platform.system() != "Linux" or platform.machine() not in {"x86_64", "aarch64"}:
         raise Rejected("Kernel isolation has not been verified on this platform.")
@@ -44,12 +44,14 @@ def kernel_filesystem(read_only, writable):
     mask = ctypes.c_uint64((1 << 15) - 1)
     rules = checked(libc.syscall(LANDLOCK_CREATE, ctypes.byref(mask), ctypes.sizeof(mask), 0))
     try:
-        for paths, access in ((read_only, READ_TREE), (writable, WRITE_TREE)):
+        rules_by_kind = ((read_only, READ_TREE, os.O_DIRECTORY),
+                         (writable, WRITE_TREE, os.O_DIRECTORY), (readable_files, 1 << 2, 0))
+        for paths, access, flags in rules_by_kind:
             for path in paths:
                 path = Path(path).absolute()
                 if path != path.resolve():
                     raise Rejected("Role roots must be canonical directories.")
-                fd = os.open(path, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                fd = os.open(path, os.O_PATH | flags | os.O_NOFOLLOW | os.O_CLOEXEC)
                 try:
                     rule = PathRule(access, fd)
                     checked(libc.syscall(LANDLOCK_ADD, rules, 1, ctypes.byref(rule), 0))
@@ -86,8 +88,9 @@ def seal_socket_creation():
         lib.seccomp_release(context)
 
 
-def seal_role(read_only=(), writable=(), *, stream=None):
-    """Enter the kernel policy before processing untrusted requests or paths."""
+def close_inherited(stream=None):
+    """Discard any private input file or unexpected inherited socket."""
+
     allowed = {0, 1, 2}
     if stream is not None:
         if stream.family != socket.AF_UNIX or stream.type != socket.SOCK_STREAM:
@@ -104,6 +107,11 @@ def seal_role(read_only=(), writable=(), *, stream=None):
             except OSError as failure:
                 if failure.errno != errno.EBADF:
                     raise
+
+
+def seal_role(read_only=(), writable=(), *, stream=None):
+    """Enter the kernel policy before processing untrusted requests or paths."""
+    close_inherited(stream)
     seal_socket_creation()
     kernel_filesystem(read_only, writable)
 

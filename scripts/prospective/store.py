@@ -1,6 +1,7 @@
 """Immutable staged objects, capture receipts and restart-safe evidence indexing."""
 
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
 import os
@@ -23,6 +24,14 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS partition_binding (
     partition TEXT PRIMARY KEY, manifest TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS manifest_history (
+    manifest TEXT PRIMARY KEY, previous TEXT REFERENCES manifest_history(manifest),
+    document TEXT NOT NULL, approved_at TEXT, approval TEXT
+);
+CREATE TRIGGER IF NOT EXISTS manifest_history_no_update BEFORE UPDATE ON manifest_history
+BEGIN SELECT RAISE(ABORT,'Manifest history is immutable'); END;
+CREATE TRIGGER IF NOT EXISTS manifest_history_no_delete BEFORE DELETE ON manifest_history
+BEGIN SELECT RAISE(ABORT,'Manifest history is immutable'); END;
 CREATE TABLE IF NOT EXISTS captures (
     attempt INTEGER PRIMARY KEY, namespace TEXT NOT NULL, payload TEXT NOT NULL,
     receipt TEXT NOT NULL
@@ -55,8 +64,44 @@ BEGIN SELECT RAISE(ABORT,'Row observations are immutable'); END;
 """
 
 
+@dataclass(frozen=True)
+class Transition:
+    previous: str
+    successor: str
+    approved_at: str
+    approval: str
+
+
+def bind_manifest(store, transition, ledger):
+    db, manifest = store.db, store.manifest
+    expected = manifest.sha256
+    row = db.execute("SELECT manifest FROM partition_binding WHERE partition=?", (PARTITION,)).fetchone()
+    document = canonical_json(manifest.document())
+    if row is None or row == (expected,):
+        if transition is not None:
+            raise Rejected("Manifest transition must start from the active predecessor.")
+        with db:
+            db.execute("INSERT OR IGNORE INTO partition_binding VALUES (?,?)", (PARTITION, expected))
+            db.execute("INSERT OR IGNORE INTO manifest_history VALUES (?,?,?,NULL,NULL)", (expected, None, document))
+        return
+    if (transition is None or ledger is None or transition.previous != row[0]
+            or transition.successor != expected
+            or not re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", transition.approval)
+            or not ledger.transition_ready()):
+        raise Rejected("Store is bound to a different manifest. A quiescent, approved transition is required.")
+    parse_stamp(transition.approved_at)
+    if not store.known_manifest(transition.previous):
+        raise Rejected("Register and verify the exact predecessor before transition.")
+    store.verify(ledger)
+    with db:
+        db.execute("INSERT INTO manifest_history VALUES (?,?,?,?,?)",
+                   (expected, transition.previous, document, transition.approved_at, transition.approval))
+        db.execute("UPDATE due_slots SET disposition='superseded-manifest' WHERE disposition IS NULL")
+        db.execute("UPDATE partition_binding SET manifest=? WHERE partition=?", (expected, PARTITION))
+
+
 @contextmanager
-def acquisition_store(root, manifest):
+def acquisition_store(root, manifest, *, transition=None, ledger=None):
     root = private_root(root)
     stage = root / "stage"
     private_directory(stage)
@@ -73,12 +118,9 @@ def acquisition_store(root, manifest):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA synchronous=FULL")
         db.executescript(QUEUE_SCHEMA + SCHEMA)
-        with db:
-            db.execute("INSERT OR IGNORE INTO partition_binding VALUES (?,?)", (PARTITION, manifest.sha256))
-            if db.execute("SELECT manifest FROM partition_binding WHERE partition=?", (PARTITION,)).fetchone() != (
-                    manifest.sha256,):
-                raise Rejected("Store is bound to a different manifest.")
-        yield CaptureStore(root, db, manifest)
+        store = CaptureStore(root, db, manifest)
+        bind_manifest(store, transition, ledger)
+        yield store
     finally:
         db.close()
 
@@ -90,6 +132,20 @@ class CaptureStore:
         self.queue = Queue(db)
         self.manifest = manifest
 
+    def receipt_manifest(self, receipt):
+        key = receipt["manifest"]
+        row = self.db.execute("SELECT document FROM manifest_history WHERE manifest=?", (key,)).fetchone()
+        if row is None:
+            return False
+        manifest = decode_json(row[0])
+        return digest(manifest) == key and all(
+            receipt.get(field) == manifest[field] for field in ("contract_sha256", "code_sha256", "policy")
+        )
+
+    def known_manifest(self, identifier):
+        row = self.db.execute("SELECT document FROM manifest_history WHERE manifest=?", (identifier,)).fetchone()
+        return row is not None and digest(decode_json(row[0])) == identifier
+
     def game(self, game_id):
         record = self.db.execute(
             "SELECT g.row_json,c.receipt,o.revision,o.available_by FROM games g "
@@ -100,7 +156,7 @@ class CaptureStore:
             return None
         row, receipt = map(decode_json, record[:2])
         game = Game.from_row(row)
-        if (receipt["route"] != "/games" or receipt["manifest"] != self.manifest.sha256
+        if (receipt["route"] != "/games" or not self.receipt_manifest(receipt)
                 or receipt["saturated"] or record[2] != digest(row) or record[3] is None
                 or game.game_id != game_id):
             raise Rejected("Game index lacks a matching trusted schedule observation.")
@@ -124,7 +180,7 @@ class CaptureStore:
         body, serialized = row
         receipt = decode_json(serialized)
         if (sha256(body).hexdigest() != receipt["payload_sha256"] or len(body) != receipt["bytes"]
-                or receipt["available_by"] is not None or receipt["manifest"] != self.manifest.sha256):
+                or receipt["available_by"] is not None or not self.receipt_manifest(receipt)):
             raise Rejected("Quarantine failed integrity verification.")
         return receipt
 
@@ -199,7 +255,7 @@ class CaptureStore:
         prior = self.db.execute("SELECT row_json,first_final FROM games WHERE id=?", (game.game_id,)).fetchone()
         if not trusted:
             return
-        first_final = prior[1] if prior else None
+        first_final = prior[1] if prior and game.status == "final" else None
         if game.status == "final" and first_final is None:
             first_final = stamp(observed)
             if prior is not None and Game.from_row(decode_json(prior[0])).status != "final":
@@ -225,7 +281,7 @@ class CaptureStore:
             body = private_bytes(self.object_path(namespace, payload))
             if (sha256(body).hexdigest() != payload or receipt["payload_sha256"] != payload
                     or len(body) != receipt["bytes"] or namespace != receipt["namespace"]
-                    or receipt["manifest"] != self.manifest.sha256):
+                    or not self.receipt_manifest(receipt)):
                 raise Rejected("Capture receipt or raw object failed integrity check.")
             history = ledger.attempts(receipt["slot"])
             recorded = next((result for request_id, result in history if request_id == attempt), None)
@@ -246,12 +302,13 @@ class CaptureStore:
             if expected != actual or len(actual) != receipt["rows"]:
                 raise Rejected("Observation versions do not match the raw object.")
         ledger_captures = {
-            attempt for attempt, result in ledger.db.execute(
-                "SELECT r.id,r.result_json FROM requests r JOIN prospective_attempts a ON a.request_id=r.id "
-                "JOIN prospective_reservations p ON p.id=a.reservation_id WHERE p.manifest=?",
-                (self.manifest.sha256,),
+            attempt for attempt, result, manifest in ledger.db.execute(
+                "SELECT r.id,r.result_json,p.manifest FROM requests r JOIN prospective_attempts a ON a.request_id=r.id "
+                "JOIN prospective_reservations p ON p.id=a.reservation_id",
+
             )
-            if result is not None and decode_json(result).get("outcome") in {"captured", "saturated"}
+            if result is not None and self.known_manifest(manifest)
+            and decode_json(result).get("outcome") in {"captured", "saturated"}
         }
         if expected_attempts != ledger_captures:
             raise Rejected("Ledger names a capture missing from the observation index.")

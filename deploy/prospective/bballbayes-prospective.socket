@@ -1,0 +1,14 @@
+[Unit]
+Description=BBallBayes prospective authenticated local socket
+
+[Socket]
+ListenStream=/run/bballbayes-prospective.sock
+Accept=yes
+MaxConnections=1
+SocketUser=root
+SocketGroup=bballbayes-planner
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

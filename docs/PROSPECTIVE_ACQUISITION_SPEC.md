@@ -94,6 +94,10 @@ The queue tests simulate 48 hours of inactivity, a single catch-up tick, a compl
 
 [Offline verification commands](../README.md#s07p02-offline-prospective-foundations)
 
+## Workstation implementation and canary proposal
+
+S07.P03 provides inactive transport, dispatcher and systemd templates. The offline checkpoint implements owner-approved manifest succession, versioned structural validation, late-final and expired-slot recovery, and interval-based shared-balance reconciliation. Cross-UID authentication and the transient host unit check require workstation evidence before the canary. The proposed manually triggered canary is bounded to 18 attempts, 512 MiB and 45 minutes. [Workstation controls and rehearsal](PROSPECTIVE_WORKSTATION_REHEARSAL.md) · [Canary manifest](PROSPECTIVE_CANARY_MANIFEST.json)
+
 ## Implementation phases and acceptance
 
 | Phase | Deliverable and measurable acceptance | Gate |

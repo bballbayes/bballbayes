@@ -161,6 +161,8 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 **Requirements and acceptance.** Rehearse user timer and service recovery on synthetic inputs under provisioned distinct POSIX identities. Verify kernel peer credentials, denial of protected paths and inherited descriptors, owner activation, credential delivery, storage unlock and unattended boot and logout. Measure approved 2027 endpoint contracts, quota reconciliation, coverage and workstation requirements only under separate canary authorization and owner-frozen caps. [Rehearsal and canary](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
 
+**Remaining at the gate.** The offline workstation components and finite canary manifest are staged for review. The authorized transient distinct-UID System76 probe and actual host timer delivery still need evidence because the managed runner has a single UID mapping and denies the systemd user bus. Keep authenticated operation deferred until those checks pass and the owner approves the exact canary scope. [Host-only rehearsal and acceptance](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md#offline-and-host-verification) · [Canary manifest](docs/PROSPECTIVE_CANARY_MANIFEST.json)
+
 ### S07.P04 — Persistent 2027 shadow capture
 
 **Dependencies.** Accepted S07.P03, reviewed terms and cycle mapping, a signed-off operating manifest, and separate owner activation. Qualifications and any model use remain separately gated.

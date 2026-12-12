@@ -1,0 +1,9 @@
+[Unit]
+Description=BBallBayes prospective planner tick
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/bballbayes/app/tools/prospective_worker.py tick
+TimeoutStartSec=11min
+UMask=0077
+NoNewPrivileges=yes

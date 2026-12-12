@@ -34,6 +34,10 @@ class ScopeViolation(Rejected):
     """A body may contain data from outside the authorized partition."""
 
 
+class UnavailableGame(Rejected):
+    """An earlier schedule attestation no longer supports postgame work."""
+
+
 class ScopedSchemaViolation(Rejected):
     """A malformed response whose entire partition scope is known."""
 
@@ -99,8 +103,11 @@ class Manifest:
     cycle_stop: date | None = None
     portal_fields: tuple[str, ...] = ()
     portal_team_fields: tuple[str, ...] = ()
+    schema_version: str = "foundation"
 
     def __post_init__(self):
+        if self.schema_version not in {"foundation", "cbbd-v1"}:
+            raise Rejected("Unknown endpoint schema version.")
         if not SEASON_START <= utc(self.start) < utc(self.stop) <= SEASON_END:
             raise Rejected("Manifest must stay inside the 2027 season envelope.")
         if (not isinstance(self.routes, tuple) or not self.routes
@@ -126,12 +133,17 @@ class Manifest:
               or self.portal_fields or self.portal_team_fields):
             raise Rejected("Portal scope supplied without an approved route.")
 
-    @property
-    def sha256(self):
+    def document(self):
         value = asdict(self) | {"partition": PARTITION, "start": stamp(self.start), "stop": stamp(self.stop)}
         if self.cycle_start is not None:
             value.update(cycle_start=self.cycle_start.isoformat(), cycle_stop=self.cycle_stop.isoformat())
-        return digest(value)
+        if self.schema_version == "foundation":
+            del value["schema_version"]  # Preserve the published S07.P02 manifest identity.
+        return value
+
+    @property
+    def sha256(self):
+        return digest(self.document())
 
 
 @dataclass(frozen=True)
@@ -198,16 +210,20 @@ class Request:
             params = {"year": SEASON}
         elif route in GAME_ROUTES:
             expected = {"game_id"}
-            game = lookup_game(self.game_id) if integer(self.game_id) else None
-            if game is None or game.status != "final" or not manifest.start <= game.tip < manifest.stop:
-                raise Rejected("Game is missing an accepted 2027 final schedule observation.")
+            if not integer(self.game_id) or self.game_id > 2147483647:
+                raise Rejected("Invalid provider game ID.")
         supplied = {key for key, value in asdict(self).items() if key != "route" and value is not None}
         if supplied != expected or ("selector" in expected and
                                     (type(self.selector) is not int or self.selector != SEASON)):
             raise Rejected("Request arguments do not match the approved partition.")
+        if route in GAME_ROUTES:
+            game = lookup_game(self.game_id)
+            if game is None or game.status != "final" or not manifest.start <= game.tip < manifest.stop:
+                raise UnavailableGame("Game is missing an accepted 2027 final schedule observation.")
         path = f"{route}/{self.game_id}" if game else route
         target = f"{path}?{urlencode(sorted(params.items()))}" if params else path
-        return BoundRequest(self, target, params, game, manifest.portal_fields, manifest.portal_team_fields)
+        return BoundRequest(self, target, params, game, manifest.portal_fields,
+                            manifest.portal_team_fields, manifest.schema_version)
 
     def bisect(self):
         middle = self.start + (self.stop - self.start) // 2
@@ -257,6 +273,7 @@ class BoundRequest:
     game: Game | None
     portal_fields: tuple[str, ...]
     portal_team_fields: tuple[str, ...]
+    schema_version: str
 
     @property
     def namespace(self):
@@ -278,6 +295,9 @@ class BoundRequest:
             identifiers = [Game.from_row(row).game_id for row in rows]
             if len(identifiers) != len(set(identifiers)):
                 raise ScopedSchemaViolation("Schedule body contains duplicate game identifiers.")
+        if self.schema_version == "cbbd-v1":
+            from scripts.prospective.schemas import check_rows
+            check_rows(route, rows)
         saturated = route in WINDOW_CAPS and len(rows) >= WINDOW_CAPS[route]
         return rows, saturated
 
@@ -315,8 +335,9 @@ class BoundRequest:
             if (team is not None or route != "/plays/game") and (
                     not integer(team) or team not in (self.game.home, self.game.away)):
                 raise ScopeViolation("Response side does not match the trusted game.")
-            if "startDate" in row and checked_tip(row) != self.game.tip:
-                raise ScopeViolation("Response tip does not match the trusted game.")
+            for field in ("startDate", "gameStartDate"):
+                if field in row and checked_tip({"startDate": row[field]}) != self.game.tip:
+                    raise ScopeViolation("Response tip does not match the trusted game.")
         elif route == RATINGS and row.get("date") != request.day.isoformat():
             raise ScopeViolation("Response rating date does not match the request.")
         elif route == ROSTER and request.team is not None and row.get("team") != request.team:

@@ -1,0 +1,26 @@
+[Unit]
+Description=BBallBayes bounded prospective dispatcher
+
+[Service]
+Type=oneshot
+User=bballbayes-dispatch
+Group=bballbayes-dispatch
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/python3 -I /opt/bballbayes/app/tools/prospective_worker.py broker
+TimeoutStartSec=11min
+UMask=0077
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UnsetEnvironment=CBBD_API_KEY HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy SSL_CERT_FILE SSL_CERT_DIR PYTHONPATH
+ReadWritePaths=/var/lib/bballbayes-prospective/ledger /var/lib/bballbayes-prospective/2027
+LoadCredential=cbbd-api-key:/etc/bballbayes-prospective/credentials/cbbd-api-key

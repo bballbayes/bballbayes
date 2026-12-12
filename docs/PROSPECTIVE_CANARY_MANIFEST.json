@@ -1,0 +1,54 @@
+{
+  "status": "proposed-owner-approval-required",
+  "partition": "prospective-2027",
+  "schema_version": "cbbd-v1",
+  "activation": "manual-one-shot-only",
+  "limits": {
+    "project_attempts": 18,
+    "nominal_attempts": 15,
+    "storage_bytes": 536870912,
+    "maximum_response_bytes": 16777216,
+    "elapsed_minutes": 45,
+    "maximum_window_days": 1,
+    "in_flight": 1,
+    "minimum_start_gap_seconds": 2,
+    "split_depth": 0,
+    "additional_spending": 0
+  },
+  "owner_must_pin": [
+    "UTC start and expiry in one quota month",
+    "2027 season window and UTC matchup date",
+    "two known-final game IDs and reviewed team IDs baked into the request plan",
+    "endpoint contract and installed software SHA-256 digests",
+    "authenticated entitlement, approved ledger cutover and disjoint account commitments",
+    "host rehearsal evidence and approved private storage root"
+  ],
+  "legs": [
+    {"route": "/info", "count": 1, "selection": "opening balance"},
+    {"route": "/games", "count": 1, "selection": "one UTC window explicitly scoped to season 2027"},
+    {"route": "/teams/roster", "count": 1, "selection": "season 2027"},
+    {"route": "/ratings/history", "count": 1, "selection": "season 2027 and one pinned UTC date"},
+    {"route": "/games/teams", "count": 1, "selection": "same pinned UTC window and season"},
+    {"route": "/games/players", "count": 1, "selection": "same pinned UTC window and season"},
+    {"route": "/plays/game/{gameId}", "count": 2, "selection": "only the two pinned and schedule-attested games"},
+    {"route": "/substitutions/game/{gameId}", "count": 2, "selection": "same two games"},
+    {"route": "/lineups/game/{gameId}", "count": 2, "selection": "same two games"},
+    {"route": "/recruiting/players", "count": 1, "selection": "recruiting class 2027"},
+    {"route": "/recruiting/teams", "count": 1, "selection": "recruiting class 2027"},
+    {"route": "/info", "count": 1, "selection": "closing balance and reset confirmation"}
+  ],
+  "acceptance": [
+    "All 15 nominal legs have recorded dispositions and every retry consumes one remaining attempt.",
+    "Both /info responses reconcile Tier 6, UTC reset and shared provider balance within the declared metering interval; local attempts remain independently pinned.",
+    "Both pinned finals are present in the scoped schedule. Report schedule, team and player box-side completeness against four expected game sides.",
+    "Report plays, substitution and lineup coverage against two games and four game sides. Report coordinate coverage against the documented eligible-shots denominator.",
+    "Report roster and ratings coverage against the two games' reviewed teams and report recruiting row and class coverage separately. Preserve nulls and empties.",
+    "Every admitted raw object hash, receipt, UTC clock upper bound and request disposition reconciles; zero unauthorized targets or raw credential disclosures.",
+    "Record per-leg duration, response bytes, missing fields, peak RSS, restore results and remaining headroom. Stop on schema drift, unclassified rate limits, clock or host isolation failure, cap breach, or unexpected partition."
+  ],
+  "excluded": [
+    "protected ending year 2026",
+    "transfer portal until the movement-cycle scope is separately approved",
+    "persistent timers, late catch-up, model fitting and qualification"
+  ]
+}
