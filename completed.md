@@ -334,3 +334,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Acceptance evidence.** The targeted discovery suite passed 12 tests, including exact transport scope, pre-transport reservation, lock contention, stale evidence, exhausted quotas, failed and interrupted attempts, and mixed-season rejection. The offline verification command `env -u CBBD_API_KEY python3 tools/check.py` passed all 187 synthetic regressions. The local provider contract confirmed the requested date filters and report fields. The D-04 digest, Git integrity and staged disclosure checks were verified.
 
 **Exit gate.** The runner awaits owner-provided private approval and Division I membership evidence, then the owner's authenticated terminal execution. No live request, operational ledger migration, service activation or protected data access occurred during implementation.
+
+### S07.P03 — Report unqualified CBBD discovery candidates
+
+**Verified 2026-12-12 UTC.** Checkpoint subject `S07.P03: Report unqualified CBBD discovery candidates`. The owner requested raw acquisition without a Division I crosswalk and explicit qualification labels. The runner reports up to two CBBD-reported finals with resolved team IDs and names and known UTC start times. It labels each result as unqualified pending independent Division I membership verification. The pinned season and day, one-attempt ledger identity, quota checks and owner-terminal credential procedure continue to govern acquisition. [Discovery runbook](README.md#one-time-cbbd-discovery)
+
+**Acceptance evidence.** The 13 targeted discovery tests cover capture without membership evidence, incomplete or empty candidate reports, the exact scope and durable single-attempt controls. The full offline command `env -u CBBD_API_KEY python3 tools/check.py` passed all 188 synthetic regressions. Verified the frozen D-04 configuration, Git integrity, staged disclosure review and the published commit identity on the prepared review branch.
+
+**Exit gate.** Prepared `data/cbbd-discovery-review` for independent review and a separate synchronization step. The branch preserves the original implementation tree under the published Git identity. No authenticated request, provider communication or GitHub synchronization occurred.

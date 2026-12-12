@@ -49,8 +49,6 @@ class DiscoveryTest(unittest.TestCase):
             "unrecorded_attempts_upper_bound": 0, "outstanding_project_commitments_upper_bound": 0,
             "outstanding_shared_metered_commitments_upper_bound": 0,
         }
-        self.membership = {"2027": {"membership_source": "Synthetic membership", "division_i_team_ids": [1, 2, 3]}}
-        self.write_control("membership.json", self.membership)
         self.write_control("approval.json", self.approval)
         for target in ("scripts.cbbd_discovery.utc_now", "scripts.s05r_acquire.utc_now"):
             clock = patch(target, return_value=NOW)
@@ -72,10 +70,10 @@ class DiscoveryTest(unittest.TestCase):
                 (discovery.WORK_PACKAGE,),
             ).fetchall()
 
-    def test_one_exact_get_with_durable_reservation_private_capture_and_final_report(self):
+    def test_one_exact_get_without_crosswalk_captures_and_reports_unqualified_finals(self):
         rows = [
             game(10, 1, 2), game(11, 1, 3, tip="2026-12-06T01:00:00Z"),
-            game(12, 2, 3, status="scheduled"), game(13, 1, 4),
+            game(12, 2, 3, status="scheduled"), game(13, 1, 4, tip="2026-12-06T03:00:00Z"),
             game(14, 3, 2, tip="2026-12-06T23:59:59.999Z"),
             game(15, 2, 3, tip="2026-12-06T00:00:00Z", tbd=True),
         ]
@@ -96,17 +94,20 @@ class DiscoveryTest(unittest.TestCase):
 
         self.connection.request.side_effect = inspect_send
         report = discovery.run(self.root, KEY)
-        self.assertEqual([row["game_id"] for row in report], [11, 10])
+        self.assertEqual([row["game_id"] for row in report], [11, 13])
         self.assertEqual(report[0], {
             "game_id": 11, "home_team_id": 1, "home_team": "Team 1",
             "away_team_id": 3, "away_team": "Team 3",
             "start_time_utc": "2026-12-06T01:00:00.000000+00:00",
+            "qualification_status": "Unqualified pending independent Division I membership verification",
         })
         result = json.loads(self.ledger_rows()[0][2])
         raw = self.workspace / result["path"]
         self.assertEqual((result["outcome"], result["remaining_bound"]), ("accepted", 499998))
         self.assertEqual(raw.stat().st_mode & 0o777, 0o600)
         self.assertEqual(json.loads(raw.read_bytes()), rows)
+        evidence = self.workspace / f"budget-{result['budget_evidence_sha256']}.json"
+        self.assertEqual(json.loads(evidence.read_bytes()), {"approval": self.approval})
         with self.assertRaisesRegex(Stop, "already reserved"):
             discovery.run(self.root, KEY)
         self.connection.request.assert_called_once()
@@ -120,7 +121,7 @@ class DiscoveryTest(unittest.TestCase):
             with self.subTest(bad=bad):
                 report = []
                 with self.assertRaises(Stop):
-                    discovery.validate_schedule(json.dumps([game(10, 1, 2), bad]), {1, 2, 3}, report)
+                    discovery.validate_schedule(json.dumps([game(10, 1, 2), bad]), report)
                 self.assertEqual(report, [])
         self.connection.getresponse.return_value = Response([game(10, 1, 2, season=2026)], 200, 499998)
         with self.assertRaisesRegex(Stop, "sole attempt stopped"):
@@ -154,12 +155,28 @@ class DiscoveryTest(unittest.TestCase):
             discovery.run(self.root, KEY)
         self.assertEqual(json.loads(self.ledger_rows()[0][2])["outcome"], "policy_stop")
 
-    def test_valid_capture_with_too_few_finals_stays_private(self):
-        self.connection.getresponse.return_value = Response([game(10, 1, 2), game(11, 1, 4)], 200, 499998)
-        with self.assertRaisesRegex(Stop, "fewer than two"):
-            discovery.run(self.root, KEY)
+    def test_valid_capture_reports_available_candidates_and_ignores_membership_file(self):
+        self.write_control("membership.json", {"2026": {}})
+        rows = [
+            game(10, 1, 2),
+            dict(game(11, 1, 4), homeTeam=None),
+            game(12, 1, 1),
+        ]
+        self.connection.getresponse.return_value = Response(rows, 200, 499998)
+        report = discovery.run(self.root, KEY)
+        self.assertEqual([row["game_id"] for row in report], [10])
         result = json.loads(self.ledger_rows()[0][2])
-        self.assertTrue((self.workspace / result["path"]).is_file())
+        self.assertEqual(result["outcome"], "accepted")
+        self.assertEqual(json.loads((self.workspace / result["path"]).read_bytes()), rows)
+        self.connection.request.assert_called_once()
+
+    def test_valid_capture_with_no_candidates_returns_empty_report(self):
+        rows = [game(10, 1, 2, status="scheduled"), game(11, 1, 4, tbd=True)]
+        self.connection.getresponse.return_value = Response(rows, 200, 499998)
+        self.assertEqual(discovery.run(self.root, KEY), [])
+        result = json.loads(self.ledger_rows()[0][2])
+        self.assertEqual(result["outcome"], "accepted")
+        self.assertEqual(json.loads((self.workspace / result["path"]).read_bytes()), rows)
         self.connection.request.assert_called_once()
 
     def test_stale_inconsistent_or_insufficient_evidence_never_reserves(self):
@@ -178,14 +195,10 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(self.ledger_rows(), [])
         self.transport.assert_not_called()
 
-    def test_lock_contention_unresolved_reservation_and_wrong_membership_fail_closed(self):
+    def test_lock_contention_and_unresolved_reservation_fail_closed(self):
         with serial_pilot(self.root):
             with self.assertRaises(BlockingIOError):
                 discovery.run(self.root, KEY)
-        self.write_control("membership.json", self.membership | {"2026": {}})
-        with self.assertRaisesRegex(Stop, "2027 only"):
-            discovery.run(self.root, KEY)
-        self.write_control("membership.json", self.membership)
         with closing(open_ledger(self.root)) as db, db:
             db.execute("UPDATE requests SET result_json = NULL")
         with self.assertRaisesRegex(Stop, "unresolved"):

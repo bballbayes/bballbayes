@@ -24,6 +24,7 @@ SEASON = 2027
 START = datetime(2026, 12, 6, tzinfo=timezone.utc)
 END = START + timedelta(days=1)
 RESET_BUFFER = timedelta(minutes=4)
+QUALIFICATION_STATUS = "Unqualified pending independent Division I membership verification"
 PARAMS = {
     "season": SEASON,
     "startDateRange": START.isoformat(timespec="milliseconds"),
@@ -88,21 +89,7 @@ def quota(db, approval, now):
     return remaining, limit, reset
 
 
-def division_i_ids(body):
-    reference = decode_json(body)
-    if not isinstance(reference, dict) or reference.keys() != {str(SEASON)}:
-        raise Stop("Membership evidence must contain ending year 2027 only.")
-    entry = reference[str(SEASON)]
-    if not isinstance(entry, dict) or entry.keys() != {"membership_source", "division_i_team_ids"}:
-        raise Stop("Use a reviewed Division I membership source and its CBBD crosswalk.")
-    source, ids = entry["membership_source"], entry["division_i_team_ids"]
-    if (not isinstance(source, str) or not source.strip() or not isinstance(ids, list)
-            or not all(map(valid_id, ids)) or len(set(ids)) != len(ids) or len(ids) < 3):
-        raise Stop("The Division I membership evidence is incomplete or invalid.")
-    return set(ids)
-
-
-def validate_schedule(body, members, matchups):
+def validate_schedule(body, matchups):
     rows = decode_json(body)
     if not isinstance(rows, list) or len(rows) >= RESULT_CAP:
         raise Stop("Unexpected or saturated schedule response.")
@@ -123,16 +110,17 @@ def validate_schedule(body, members, matchups):
             raise Stop("Unexpected schedule identifier, status or start-time flag.")
         game_ids.add(game_id)
         if (status != "final" or time_tbd or not valid_id(home_id) or not valid_id(away_id)
-                or home_id == away_id or not {home_id, away_id} <= members):
+                or home_id == away_id):
             continue
         home, away = row.get("homeTeam"), row.get("awayTeam")
         if any(not isinstance(name, str) or not name.strip() or not name.isprintable()
                for name in (home, away)):
-            raise Stop("A qualifying final is missing a printable team name.")
+            continue
         candidates.append({
             "game_id": game_id, "home_team_id": home_id, "home_team": home,
             "away_team_id": away_id, "away_team": away,
             "start_time_utc": stamp(tip.astimezone(timezone.utc)),
+            "qualification_status": QUALIFICATION_STATUS,
         })
     matchups.extend(sorted(candidates, key=lambda game: (game["start_time_utc"], game["game_id"]))[:2])
     return {"rows": len(rows)}
@@ -159,9 +147,7 @@ def run(ledger_dir, key):
             raise Stop("Invalid private discovery approval.")
         now = utc_now()
         remaining, limit, reset = quota(db, approval, now)
-        membership = read_private(workspace / "membership.json")
-        members = division_i_ids(membership)
-        evidence = {"approval": approval, "membership_sha256": sha256(membership).hexdigest()}
+        evidence = {"approval": approval}
         evidence_name = sha256((canonical_json(evidence) + "\n").encode()).hexdigest()
         evidence_hash = immutable_json(workspace / f"budget-{evidence_name}.json", evidence)
         raw = workspace / "raw"
@@ -171,13 +157,11 @@ def run(ledger_dir, key):
         result = request_data(
             db, workspace, raw, ENDPOINT, PARAMS, key, {}, remaining, limit, reset, evidence_hash,
             work_package=WORK_PACKAGE, reset_buffer=RESET_BUFFER,
-            validate=lambda body: validate_schedule(body, members, matchups),
+            validate=lambda body: validate_schedule(body, matchups),
             approved_date=now.date(),
         )
         if result["outcome"] != "accepted":
             raise Stop("The sole attempt stopped. Review its private ledger disposition.")
-        if len(matchups) < 2:
-            raise Stop("The private capture contains fewer than two finals with confirmed Division I teams.")
         return matchups
 
 

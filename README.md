@@ -72,7 +72,7 @@ git fsck --full --no-dangling
 
 The owner-only runner requests `/games` for ending year 2027 and the December 6, 2026 UTC day. It reserves one metered attempt in the existing legacy ledger under `pilot.lock`. The runner uses a same-day dashboard observation and the lower of the dashboard and ledger balance bounds. It conservatively counts the entire dashboard tally and all ledger attempts toward the project ceiling, plus unrecorded attempts and outstanding commitments. It issues zero retries and uses the existing subscription.
 
-Prepare two mode-`0600` JSON files in the mode-`0700` `discovery-2027-2026-12-06` directory inside the existing ledger at `$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger`. Review current access, terms and private retention for this endpoint. Pause other basketball and football account clients and keep them paused through reconciliation.
+Prepare a mode-`0600` `approval.json` file in the mode-`0700` `discovery-2027-2026-12-06` directory inside the existing ledger at `$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger`. Review current access, terms and private retention for this endpoint. Pause other basketball and football account clients and keep them paused through reconciliation.
 
 In `approval.json`, replace the null values with the owner-reviewed dashboard observation timestamp in UTC, the latest current-month ledger request ID covered by that observation, both dashboard figures and nonnegative upper bounds. The nonledger bound covers unrecorded attempts outside both tallies. Include pending project work in the project commitment bound and include the shared metered portion of that work plus other metered account commitments in the shared bound. The observation must be from the UTC day of dispatch.
 
@@ -93,17 +93,6 @@ In `approval.json`, replace the null values with the owner-reviewed dashboard ob
 }
 ```
 
-In `membership.json`, use the single-season format below with a rights-cleared, independent 2026–27 men's basketball Division I membership source, its dated version and a reviewed crosswalk to CBBD team IDs. Populate the list with enough verified teams to cover two finals. The IDs in this example are synthetic. [Membership evidence workflow](docs/DATA_SOURCES.md#build-a-private-reference-file)
-
-```json
-{
-  "2027": {
-    "membership_source": "Reviewed independent 2026–27 source and crosswalk version",
-    "division_i_team_ids": [101, 102, 103, 104]
-  }
-}
-```
-
 Run from the discovery checkout in the owner's local Bash terminal. The hidden prompt passes the credential only to the runner's process.
 
 ```bash
@@ -117,7 +106,9 @@ Run from the discovery checkout in the owner's local Bash terminal. The hidden p
 )
 ```
 
-The runner prints the first two verified finals by UTC start time and game ID, including the game ID and both team IDs and names. The ledger records the disposition and capture hash. Capture paths are relative to the private discovery directory. A response outside the pinned season or UTC day is never promoted from private staging. If the response contains fewer than two qualifying finals, the runner preserves the valid private response and exits with an error. Every reserved attempt, including an interrupted one, consumes the one-attempt allowance.
+The runner prints up to two CBBD-reported finals ordered by UTC start time and game ID. Each needs a known start time, distinct team IDs and both team names. Each result is labeled “Unqualified pending independent Division I membership verification.” A valid capture can yield one candidate or an empty list. Independently verify both teams’ 2026–27 Division I membership before using a candidate as a Division I matchup. [Membership evidence workflow](docs/DATA_SOURCES.md#build-a-private-reference-file)
+
+The ledger records the disposition and capture hash. Capture paths are relative to the private discovery directory. A response outside the pinned season or UTC day is never promoted from private staging. Every reserved attempt, including an interrupted one, consumes the one-attempt allowance.
 
 ```bash
 env -u CBBD_API_KEY python3 -m unittest discover -s tests -p test_cbbd_discovery.py -v
