@@ -29,7 +29,7 @@ Run the host-only probe from the verified dedicated checkout after reviewing the
 commit="$(git rev-parse HEAD)"
 probe_root="$(sudo mktemp -d /run/bballbayes-p03.XXXXXX)"
 git archive "$commit" scripts/prospective tools/prospective_host_probe.py \
-  scripts/cbbd_cache.py scripts/check_cbbd_coverage.py scripts/s05r_preflight.py \
+  scripts/cbbd_cache.py scripts/cbbd_normalization.py scripts/check_cbbd_coverage.py scripts/s05r_preflight.py \
   | sudo tar -xf - -C "$probe_root"
 printf '%s\n' synthetic-workstation-rehearsal-only \
   | sudo sh -c 'umask 077; cat > "$1/dummy"' sh "$probe_root"
