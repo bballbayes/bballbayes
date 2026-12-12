@@ -29,6 +29,16 @@ python tools/check.py
 
 `tools/check.py` checks Python syntax, indentation, and whitespace, then runs the full synthetic suite with a clean environment and a Python socket guard. The fixture tests create their own temporary SQLite caches and reference inputs. They need no credentials or provider data. For a focused run, use `python -m unittest discover -s tests -p test_normalize_cbbd.py -v`. [Engineering decision and license inventory](docs/adr/ENG-02-local-python-foundation.md)
 
+### Prospective acquisition architecture
+
+The [System76 acquisition specification](docs/PROSPECTIVE_ACQUISITION_SPEC.md) covers the proposed ending-year-2027 shadow collector and its owner review gate. To verify the architecture checkpoint from its clean checkout, run the local verification above, then check the proposed UTC timer expression and Git integrity.
+
+```bash
+systemd-analyze calendar '*-*-* *:00/15:00 UTC'
+git diff --check 9c1d99ef2203c080478b2c13e79d5e2410cd4988
+git fsck --full --no-dangling
+```
+
 ## CBBD coverage diagnostic
 
 [`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) accepts only approved development ending years 2017–2025 and defaults to that range. It uses Python 3.10 or later and the standard library.

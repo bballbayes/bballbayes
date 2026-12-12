@@ -155,6 +155,24 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
+### S07.P02 — Offline prospective acquisition foundations
+
+**Dependencies.** Owner acceptance of the S07.P01 architecture and separate implementation authorization. This work can precede forecast implementation and does not open the holdout.
+
+**Requirements and acceptance.** Implement and verify the shared-ledger migration, partition enforcement, exact-version storage and crash recovery against synthetic fixtures. Prove zero protected reads or sends, fail-closed quota accounting and byte-identical restore. [Offline phase](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
+
+### S07.P03 — System76 rehearsal and bounded 2027 canary
+
+**Dependencies.** Accepted S07.P02, owner-approved workstation configuration and separate authenticated canary authorization.
+
+**Requirements and acceptance.** Rehearse user timer and service recovery on synthetic inputs, then measure approved 2027 endpoint contracts, quota reconciliation, coverage and workstation requirements within owner-frozen caps. [Rehearsal and canary](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
+
+### S07.P04 — Persistent 2027 shadow capture
+
+**Dependencies.** Accepted S07.P03, reviewed terms and cycle mapping, a signed-off operating manifest, and separate owner activation. Qualifications and any model use remain separately gated.
+
+**Requirements and acceptance.** Review seven days of monitored operation, at least 95% on-time priority dispatch with outages counted, complete slot and attempt accounting, valid hashes and zero partition or credential leaks. [Shadow capture](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
+
 ### S07.02 — Freeze forecasts and handle corrections
 
 **Dependencies.** S07.01 and the approved timing and correction rules. Real forecasts also require an approved model.
