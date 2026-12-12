@@ -21,6 +21,8 @@ The synthetic fixtures create their own temporary cache database and local input
 
 The verified POSIX environment used CPython 3.10.12. The CPython and SQLite notices were reviewed in the host's `/usr/share/doc/python3.10/copyright` and `/usr/share/doc/libsqlite3-0/copyright`, and pip's license was checked against its installed package metadata.
 
+The S07.P02 offline role test also uses Linux Landlock and the host `libseccomp.so.2` through the standard library's `ctypes`. The checked System76 package is libseccomp 2.5.3. Its distribution copyright file identifies LGPL-2.1 for the runtime library. The project uses the installed system library and carries no vendored library code. This is an OS prerequisite for the prospective role test. [Offline verification](../../README.md#s07p02-offline-prospective-foundations)
+
 ## Alternatives and trade-offs
 
 A `src/` package with a packaging backend would require a migration of imports and CLI entry points. A separate linter, static type checker, or hosted CI would introduce tools and installation or service requirements. The present standard-library tools cover syntax, whitespace, and behavioral regression checks for the current scripts. No static type checker is configured. Revisit packaging, analysis tooling, and hosted checks when project interfaces or dependencies require them. [Local verification commands](../../README.md#local-verification)

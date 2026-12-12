@@ -39,6 +39,20 @@ git diff --check 9c1d99ef2203c080478b2c13e79d5e2410cd4988
 git fsck --full --no-dangling
 ```
 
+### S07.P02 offline prospective foundations
+
+Use the [offline acquisition specification](docs/PROSPECTIVE_ACQUISITION_SPEC.md#offline-foundations-and-verification). The isolation tests exercise Linux Landlock ABI 3+ and the system `libseccomp.so.2` on x86-64 or AArch64. The System76 offline environment uses libseccomp 2.5.3 under LGPL-2.1 from the host distribution. No Python dependency or provider credential is needed. Run from the dedicated checkout.
+
+```bash
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline" python3 -m unittest discover -s tests -p 'test_prospective*.py' -v
+python3 tools/check.py
+systemd-analyze calendar --iterations=3 '*-*-* *:00/15:00 UTC'
+git diff --check c1eec84c4277772a28be0042e5cc039e221a7a6f
+git fsck --full --no-dangling
+```
+
+The tests create their own ledger, capture directory, synthetic sentinels, local Unix frames and simulated clock. Do not point them at the operational account state. Service configuration and authenticated canary execution are separate work packages.
+
 ## CBBD coverage diagnostic
 
 [`scripts/check_cbbd_coverage.py`](scripts/check_cbbd_coverage.py) accepts only approved development ending years 2017–2025 and defaults to that range. It uses Python 3.10 or later and the standard library.

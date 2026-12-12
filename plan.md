@@ -155,17 +155,11 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
-### S07.P02 — Offline prospective acquisition foundations
-
-**Dependencies.** Owner acceptance of the S07.P01 architecture and separate implementation authorization. This work can precede forecast implementation and does not open the holdout.
-
-**Requirements and acceptance.** Implement and verify the shared-ledger migration, partition enforcement, exact-version storage and crash recovery against synthetic fixtures. Prove zero protected reads or sends, fail-closed quota accounting and byte-identical restore. [Offline phase](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
-
 ### S07.P03 — System76 rehearsal and bounded 2027 canary
 
-**Dependencies.** Accepted S07.P02, owner-approved workstation configuration and separate authenticated canary authorization.
+**Dependencies.** Owner acceptance of the [S07.P02 offline checkpoint](completed.md#s07p02--offline-prospective-acquisition-foundations), owner-approved workstation configuration and separate authenticated canary authorization.
 
-**Requirements and acceptance.** Rehearse user timer and service recovery on synthetic inputs, then measure approved 2027 endpoint contracts, quota reconciliation, coverage and workstation requirements within owner-frozen caps. [Rehearsal and canary](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
+**Requirements and acceptance.** Rehearse user timer and service recovery on synthetic inputs under provisioned distinct POSIX identities. Verify kernel peer credentials, denial of protected paths and inherited descriptors, owner activation, credential delivery, storage unlock and unattended boot and logout. Measure approved 2027 endpoint contracts, quota reconciliation, coverage and workstation requirements only under separate canary authorization and owner-frozen caps. [Rehearsal and canary](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
 
 ### S07.P04 — Persistent 2027 shadow capture
 
