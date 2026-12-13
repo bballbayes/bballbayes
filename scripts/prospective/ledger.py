@@ -52,6 +52,12 @@ COMMIT;
 """
 
 
+class QuotaMismatch(Rejected):
+    def __init__(self, observed, lower, upper):
+        super().__init__("Provider balance is outside the reconciled metering interval.")
+        self.evidence = {"observed_remaining": observed, "minimum_remaining": lower, "maximum_remaining": upper}
+
+
 @dataclass(frozen=True)
 class Budget:
     month: str
@@ -59,15 +65,11 @@ class Budget:
     outside_project: int
     outside_metered: int
     job_limit: int
-    dashboard_remaining: int
-    dashboard_through_id: int
 
-    def validate(self, now, latest_id):
-        bounds = (self.nonledger_attempts, self.outside_project, self.outside_metered,
-                  self.job_limit, self.dashboard_remaining, self.dashboard_through_id)
+    def validate(self, now):
+        bounds = (self.nonledger_attempts, self.outside_project, self.outside_metered, self.job_limit)
         if (self.month != utc(now).strftime("%Y-%m") or not all(integer(v, 0) for v in bounds)
-                or not 0 < self.job_limit <= PROJECT_ATTEMPT_LIMIT
-                or self.dashboard_remaining > SHARED_LIMIT or self.dashboard_through_id > latest_id):
+                or not 0 < self.job_limit <= PROJECT_ATTEMPT_LIMIT):
             raise Rejected("Current explicit usage and commitment bounds are required.")
 
 
@@ -155,21 +157,21 @@ class Ledger:
     def shared_remaining(self, budget, now):
         rows = self.db.execute(
             "SELECT b.request_id,b.observed,b.remaining,r.endpoint,r.result_json FROM prospective_balances b "
-            "JOIN requests r ON r.id=b.request_id WHERE r.quota_month=? ORDER BY b.request_id DESC",
-            (budget.month,),
+            "JOIN requests r ON r.id=b.request_id WHERE r.quota_month=? AND "
+            "(r.endpoint<>? OR json_extract(r.result_json,'$.outcome')='verified') ORDER BY b.request_id DESC",
+            (budget.month, INFO),
         )
-        dashboard = budget.dashboard_remaining - self.metered_after(budget.month, budget.dashboard_through_id)
         fresh = [(key, value, route, decode_json(result).get("outcome"))
                  for key, observed, value, route, result in rows
                  if timedelta(0) <= now - parse_stamp(observed) <= LEASE_WINDOW]
         if not any(route == INFO and outcome == "verified" for _, _, route, outcome in fresh):
             raise Rejected("A fresh verified shared balance is required.")
         key, balance, _, _ = fresh[0]
-        return min(dashboard, balance - self.metered_after(budget.month, key))
+        return max(0, balance - self.metered_after(budget.month, key))
 
     def check_budget(self, budget, now, attempts, metered):
         self.guard(now)
-        budget.validate(now, self.latest_id())
+        budget.validate(now)
         issued, job_issued = self.month_counts(budget.month)
         reserved, reserved_metered = self.reserved(budget.month)
         if (issued + reserved + attempts + budget.outside_project + budget.nonledger_attempts
@@ -236,33 +238,63 @@ class Ledger:
                             (attempt_id, reservation, slot, ordinal, bound.target))
         return attempt_id
 
-    def provider_balance_range(self, month, attempt, *, successful_metered=False):
+    def legacy_balance(self, month, attempt, reset):
+        rows = self.db.execute(
+            "SELECT id,endpoint,result_json FROM requests "
+            "WHERE quota_month=? AND id<? AND work_package<>? AND result_json IS NOT NULL ORDER BY id DESC",
+            (month, attempt, PACKAGE),
+        )
+        for key, route, serialized in rows:
+            result = decode_json(serialized)
+            if route == INFO and result.get("outcome") == "verified":
+                account = result.get("account", {})
+                if (account.get("tier") == "Tier 6" and account.get("monthly_limit") == SHARED_LIMIT
+                        and account.get("shared_pool") is True
+                        and account.get("reset_at_utc") == reset.isoformat()
+                        and integer(account.get("remaining_calls"), 0)
+                        and account["remaining_calls"] <= SHARED_LIMIT):
+                    return key, account["remaining_calls"]
+            if (route != INFO and result.get("status") == 200
+                    and result.get("outcome") in {"accepted", "saturated"}
+                    and result.get("reset_utc") == reset.isoformat()
+                    and integer(result.get("remaining_header"), 0)
+                    and result["remaining_header"] <= SHARED_LIMIT):
+                return key, result["remaining_header"]
+        return None
+
+    def provider_balance_range(self, budget, now, attempt, *, successful_metered=False):
         baseline = self.db.execute(
             "SELECT b.request_id,b.remaining FROM prospective_balances b JOIN requests r ON r.id=b.request_id "
-            "WHERE r.quota_month=? AND b.request_id<? ORDER BY b.request_id DESC LIMIT 1",
-            (month, attempt),
+            "WHERE r.quota_month=? AND b.request_id<? AND "
+            "(r.endpoint<>? OR json_extract(r.result_json,'$.outcome')='verified') "
+            "ORDER BY b.request_id DESC LIMIT 1",
+            (budget.month, attempt, INFO),
         ).fetchone()
         if baseline is None:
-            return None
-        cursor, balance = baseline
+            baseline = self.legacy_balance(budget.month, attempt, next_reset(utc(now)))
+        # At a fresh reset with no observed balance, use the monthly allowance and
+        # bound unrecorded charges independently of the known metered attempts.
+        cursor, balance = baseline or (0, SHARED_LIMIT)
         minimum_charge = int(successful_metered)
-        maximum_charge = 0
+        maximum_charge = 0 if baseline else budget.nonledger_attempts
         for key, serialized in self.db.execute(
             "SELECT id,result_json FROM requests WHERE quota_month=? AND metered=1 AND id>? AND id<=?",
-            (month, cursor, attempt),
+            (budget.month, cursor, attempt),
         ):
             outcome = decode_json(serialized) if serialized is not None else {}
             if outcome.get("outcome") == "stopped-before-send":
                 continue
             maximum_charge += 1
-            if key != attempt and outcome.get("http_status") == 200:
+            if key != attempt and outcome.get("http_status", outcome.get("status")) == 200:
                 minimum_charge += 1
         return max(0, balance - maximum_charge), balance - minimum_charge
 
-    def validate_provider_balance(self, month, attempt, balance, *, successful_metered=False):
-        expected = self.provider_balance_range(month, attempt, successful_metered=successful_metered)
-        if balance is not None and expected is not None and not expected[0] <= balance <= expected[1]:
-            raise Rejected("Provider balance is outside the reconciled metering interval.")
+    def validate_provider_balance(self, budget, now, attempt, balance, *, successful_metered=False):
+        if balance is not None:
+            low, high = self.provider_balance_range(budget, now, attempt, successful_metered=successful_metered)
+            if not low <= balance <= high:
+                raise QuotaMismatch(balance, low, high)
+            return {"minimum_remaining": low, "maximum_remaining": high}
 
     def transition_ready(self):
         return (not self.unresolved() and self.incident() is None and self.db.execute(

@@ -34,6 +34,8 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 **D-02 standalone discovery qualification, 2026-12-12 UTC.** The owner approved removing the Division I crosswalk prerequisite from the scoped 2027 discovery runner. Requiring the crosswalk at dispatch would block capture of the provider identities needed for review. Report CBBD finals with known start times and resolved provider identities as unqualified candidates. Independent season-specific Division I verification precedes any Division I matchup claim or canary pin based on these candidates. The existing one-attempt, scope and quota controls govern the raw capture. [Discovery runbook](README.md#one-time-cbbd-discovery)
 
+**D-02 automatic prospective quota reconciliation, 2026-12-13 UTC.** The owner directed an end to routine manual dashboard checks. Use the shared ledger, verified authenticated account observations and subsequent accepted metered headers for canary and shadow acquisition. A first probe without a prior observation uses the month’s allowance bounded by recorded and explicitly bounded unrecorded attempts. Keep the project-attempt ceiling, approved external commitments and the shared metering ceiling independent. Retain manual intervention for quota discrepancies and other anomalies. This supersedes the routine prospective dashboard requirement. Cutover, authenticated canary execution and persistent activation remain separately authorized. [Quota controls](docs/PROSPECTIVE_ACQUISITION_SPEC.md)
+
 ## D-03 through D-06 — Open design and release decisions
 
 | ID and status | Required decision, alternatives, and evidence |

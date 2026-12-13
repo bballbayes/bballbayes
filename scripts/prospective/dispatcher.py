@@ -10,7 +10,7 @@ from scripts.prospective.contracts import (
     INFO, MAX_BYTES, PARTITION, Rejected, Request, ScopedSchemaViolation, ScopeViolation,
     UnavailableGame, digest, parse_stamp, stamp, utc,
 )
-from scripts.prospective.ledger import SHARED_LIMIT
+from scripts.prospective.ledger import SHARED_LIMIT, QuotaMismatch
 from scripts.prospective.queue import ACCOUNT, MANUAL_CANARY, RUN_ATTEMPTS, RUN_SECONDS, Slot
 from scripts.s05r_preflight import checked_account, check_remaining_header
 
@@ -212,6 +212,9 @@ class Dispatcher:
         except StorageFailure:
             self.ledger.latch("storage-integrity")
             raise
+        except QuotaMismatch as failure:
+            result, balance = {"outcome": "quota-reconciliation", "incident": "quota-reconciliation",
+                               "reconciliation": failure.evidence}, None
         except ScopeViolation:
             result, balance = {"outcome": "scope-denied", "incident": "response-scope"}, None
         except (Rejected, ValueError, TypeError, KeyError, AttributeError):
@@ -244,15 +247,15 @@ class Dispatcher:
         received = stamp(finished.now)
         balance = check_remaining_header(response.remaining, SHARED_LIMIT)
         route = bound.request.route
-        self.ledger.validate_provider_balance(self.budget.month, attempt, balance,
+        self.ledger.validate_provider_balance(self.budget, finished.now, attempt, balance,
                                               successful_metered=status == 200 and route != INFO)
         if status in TRANSIENT_STATUS or (status == 429 and response.rate_limit == CONCURRENT):
             result = self.retry_result(attempt, response.retry_after_seconds, "temporary-http", status)
-            return result | {"received": received}, balance if finished.trusted else None
+            return result | {"received": received}, balance if finished.trusted and route != INFO else None
         if status != 200:
             code = MONTHLY if status == 429 and response.rate_limit == MONTHLY else "http-stop"
             result = {"outcome": code, "incident": code, "http_status": status}
-            if balance is not None and finished.trusted:
+            if balance is not None and finished.trusted and route != INFO:
                 return result | {"received": received}, balance
             return result, None
         if route == INFO:
@@ -260,8 +263,9 @@ class Dispatcher:
             balance = account["remaining_calls"] if balance is None else balance
             if not finished.trusted or account["tier"] != "Tier 6" or account["remaining_calls"] != balance:
                 raise Rejected("Account response disagrees with the approved tier or shared balance.")
-            self.ledger.validate_provider_balance(self.budget.month, attempt, balance)
-            return {"outcome": "verified", "received": received, "http_status": 200}, balance
+            reconciliation = self.ledger.validate_provider_balance(self.budget, finished.now, attempt, balance)
+            return {"outcome": "verified", "received": received, "http_status": 200,
+                    "account": account, "reconciliation": reconciliation}, balance
         if not finished.trusted:
             balance = None
         available = stamp(finished.now + finished.uncertainty) if finished.trusted else None

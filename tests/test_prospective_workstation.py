@@ -1,7 +1,7 @@
 """Offline coverage for the production prospective gate and review corrections."""
 
 from dataclasses import asdict, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,13 +10,14 @@ import unittest
 
 from scripts.prospective.clock import STA_UNSYNC, clock_uncertainty, host_clock
 from scripts.prospective.configuration import Authorization, CANARY_ROUTES, Configuration, MAX_CANARY_BYTES, canary_requests
-from scripts.prospective.contracts import Rejected, Request, ScopedSchemaViolation, stamp
+from scripts.prospective.contracts import Rejected, Request, ScopedSchemaViolation, UTC, stamp
 from scripts.prospective.dispatcher import Dispatcher, FixtureResponse
 from scripts.prospective.ledger import account_session
 from scripts.prospective.queue import INITIAL, MANUAL_CANARY, Slot
 from scripts.prospective.runtime import run_work
 from scripts.prospective.store import Transition, acquisition_store
 from scripts.prospective.transport import HttpsTransport, TransportRejected, classify_429, credential
+from scripts.s05r_preflight import next_reset
 from test_prospective_acquisition import BUDGET, MANIFEST, NOW, QUERY, TIP, FakeClock, game, info, reply, scenario
 
 CANARY_NOW = NOW + timedelta(days=1)
@@ -98,8 +99,60 @@ class WorkstationTest(unittest.TestCase):
             self.assertIsNone(case.ledger.incident())
             self.assertEqual(case.store.verify(case.ledger), 1)
             case.capture(reply([game()], remaining="499999"), series="impossible-balance")
-            self.assertEqual(case.ledger.incident(), "response-contract")
+            self.assertEqual(case.ledger.incident(), "quota-reconciliation")
             self.assertEqual(case.store.verify(case.ledger), 1)
+
+    def test_opening_info_anchors_to_observed_legacy_header_without_dashboard(self):
+        with scenario(self.root) as case:
+            legacy = {
+                "outcome": "accepted", "status": 200, "remaining_header": 499600,
+                "remaining_bound": 499599, "reset_utc": next_reset(NOW).isoformat(),
+            }
+            with case.ledger.db:
+                case.ledger.db.execute(
+                    "INSERT INTO requests(quota_month,work_package,endpoint,params_json,metered,"
+                    "started_at_utc,result_json) VALUES ('2027-01','legacy','/games','{}',1,?,?)",
+                    (stamp(NOW - timedelta(minutes=1)), json.dumps(legacy)),
+                )
+            with self.assertRaisesRegex(Rejected, "fresh verified"):
+                case.ledger.fence()
+                case.reserve(1, 1)
+            case.bootstrap(info(remaining=499600))
+            self.assertEqual(case.ledger.shared_remaining(BUDGET, case.clock.now), 499600)
+            probe = case.ledger.attempts(case.dispatcher.probe_slot().id)[0][1]
+            self.assertEqual(probe["account"]["remaining_calls"], 499600)
+            self.assertEqual(probe["reconciliation"], {"minimum_remaining": 499600, "maximum_remaining": 499600})
+            case.capture(reply([game()], remaining="499599"))
+            self.assertEqual(case.ledger.shared_remaining(BUDGET, case.clock.now), 499599)
+
+    def test_unexplained_opening_info_charge_latches_and_blocks_metered_dispatch(self):
+        with scenario(self.root, budget=replace(BUDGET, nonledger_attempts=2)) as case:
+            case.ledger.fence()
+            slot = case.dispatcher.probe_slot()
+            case.dispatcher.add(slot)
+            case.response = info(remaining=499997)
+            result = case.dispatcher.send(case.reserve(1, 0), slot)
+            self.assertEqual(result["incident"], "quota-reconciliation")
+            self.assertEqual(case.ledger.incident(), "quota-reconciliation")
+            self.assertEqual(result["reconciliation"], {"observed_remaining": 499997,
+                                                       "minimum_remaining": 499998, "maximum_remaining": 500000})
+            self.assertEqual(case.ledger.db.execute("SELECT COUNT(*) FROM prospective_balances").fetchone()[0], 0)
+            with self.assertRaisesRegex(Rejected, "latched incident"):
+                case.reserve(1, 1)
+            self.assertEqual(case.transport_calls, ["/info"])
+
+    def test_new_month_reconciles_without_a_dashboard_or_previous_month_balance(self):
+        february = datetime(2027, 2, 1, 1, tzinfo=UTC)
+        with scenario(self.root, budget=replace(BUDGET, month="2027-02", nonledger_attempts=2)) as case:
+            with case.ledger.db:
+                case.ledger.db.execute(
+                    "INSERT INTO requests(quota_month,work_package,endpoint,params_json,metered,started_at_utc) "
+                    "VALUES ('2027-01','legacy','/games','{}',1,?)", (stamp(NOW),),
+                )
+            case.clock.advance((february - case.clock.now).total_seconds())
+            case.bootstrap(info(february, remaining=499998))
+            self.assertEqual(case.ledger.shared_remaining(case.dispatcher.budget, case.clock.now), 499998)
+            self.assertEqual(case.ledger.month_counts("2027-02"), (1, 1))
 
     def test_failed_info_header_cannot_bootstrap_a_verified_balance(self):
         with scenario(self.root) as case:
@@ -108,6 +161,7 @@ class WorkstationTest(unittest.TestCase):
             case.dispatcher.add(slot)
             case.response = FixtureResponse(503, remaining="500000")
             case.dispatcher.send(case.reserve(1, 0), slot)
+            self.assertEqual(case.ledger.db.execute("SELECT COUNT(*) FROM prospective_balances").fetchone()[0], 0)
             with self.assertRaisesRegex(Rejected, "fresh verified"):
                 case.reserve(1, 1)
 

@@ -72,7 +72,7 @@ Require `disabled` and `inactive`. The planner service and timer stay in the rel
 
 ## Operational ledger cutover
 
-After separate cutover approval, quiesce every legacy sender and suspend all other CFBD/CBBD use. Reconcile the dated dashboard, usage missing from the ledger, all commitments and outstanding sends. Treat any unknown account usage or owner-approved bound as a gate blocker. The existing database and lock must move by rename on the same filesystem. If /home and /var differ, arrange an owner-approved encrypted bind mount for the receiving ledger directory on the original filesystem and recheck. Never use a cross-filesystem copy of the live lock. Retain the existing legacy evidence files with the owner.
+After separate cutover approval, quiesce every legacy sender and suspend all other CFBD/CBBD use. Reconcile usage missing from the ledger, all commitments and outstanding sends. The broker reconciles the shared provider balance from the opening authenticated account probe and the ledger. Treat any unknown account usage or owner-approved bound as a gate blocker. The existing database and lock must move by rename on the same filesystem. If /home and /var differ, arrange an owner-approved encrypted bind mount for the receiving ledger directory on the original filesystem and recheck. Never use a cross-filesystem copy of the live lock. Retain the existing legacy evidence files with the owner.
 
 ```bash
 canary_legacy="$HOME/.local/share/bballbayes/experiments/s05r02-request-ledger"
@@ -178,12 +178,11 @@ KEY
 sudo stat -c '%a %U %G' "$canary_etc/credentials/cbbd-api-key"
 ```
 
-At the authenticated approval gate, create private JSON at `$canary_review/approval.json` with the following keys and substitute the reviewed values. Set `enabled` true only under authenticated approval. Use a unique authorization ID, the exact configuration pin, and a maximum 45-minute UTC interval wholly inside one quota month and outside the final four-minute reset guard. The UTC query day must already have ended. `job_limit=18` includes all prospective attempts in that month, including existing attempts, both canary probes, failed and unresolved sends, and retries. If fewer than 15 attempts remain, keep the gate closed. Supply documented disjoint bounds per the existing quota policy. The dashboard cursor is the ledger request ID through which the dashboard observation is reconciled.
+At the authenticated approval gate, create private JSON at `$canary_review/approval.json` with the following keys and substitute the reviewed values. Set `enabled` true only under authenticated approval. Use a unique authorization ID, the exact configuration pin, and a maximum 45-minute UTC interval wholly inside one quota month and outside the final four-minute reset guard. The UTC query day must already have ended. `job_limit=18` includes all prospective attempts in that month, including existing attempts, both canary probes, failed and unresolved sends, and retries. If fewer than 15 attempts remain, keep the gate closed. Supply documented disjoint bounds per the existing quota policy. The broker obtains the current balance from the canary’s opening and closing authenticated `/info` slots. Routine dashboard readings are unnecessary. Investigate a latched quota discrepancy against the private observations and ledger before any resume.
 
 ```text
 authorization, mode="canary", not_before, expires, configuration_sha256, enabled, workspace_bytes=536870912
-budget={month, nonledger_attempts, outside_project, outside_metered, job_limit=18,
-        dashboard_remaining, dashboard_through_id}
+budget={month, nonledger_attempts, outside_project, outside_metered, job_limit=18}
 ```
 
 Only after that approval, install the file and start the socket for the manual window. Each invocation runs for at most ten minutes. If it reports an eligible temporary failure or waiting, use the private ledger and journal to confirm the result and ready time, then invoke the same command within the original authorization. Keep the exact activation and configuration bytes. A completed replay issues zero calls. A terminal failure, missing schedule identity, expired authorization, cap or incident requires stopping and preserving evidence.

@@ -32,7 +32,7 @@ MANIFEST = Manifest(
     datetime(2027, 3, 1, tzinfo=UTC).date(), datetime(2027, 4, 1, tzinfo=UTC).date(),
     ("year", "id", "origin", "destination"), ("teamId", "team"),
 )
-BUDGET = Budget("2027-01", 0, 0, 0, 30000, 500000, 0)
+BUDGET = Budget("2027-01", 0, 0, 0, 30000)
 QUERY = Request("/games", SEASON, TIP - timedelta(hours=1), TIP + timedelta(hours=1))
 
 
@@ -340,8 +340,7 @@ class ProspectiveTest(unittest.TestCase):
                 old_db.execute(legacy_sql.replace("'legacy'", "'other'"), (stamp(NOW),))
             self.assertEqual(lock.stat().st_ino, inode)
             for budget in (replace(BUDGET, nonledger_attempts=399998), replace(BUDGET, job_limit=1),
-                           replace(BUDGET, outside_metered=500000), replace(BUDGET, outside_project=None),
-                           replace(BUDGET, dashboard_remaining=0)):
+                           replace(BUDGET, outside_metered=500000), replace(BUDGET, outside_project=None)):
                 with self.subTest(budget=budget), self.assertRaises(Rejected):
                     case.ledger.reserve(budget, case.clock.now, 1, 1, MANIFEST.sha256)
             at_cap = replace(BUDGET, nonledger_attempts=399997)
