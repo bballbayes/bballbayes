@@ -358,3 +358,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Documentation verification.** `env -u CBBD_API_KEY python3 tools/check.py` passed all 191 offline tests. Link, disclosure and Git integrity checks passed.
 
 **Exit gate.** This accepts the ledger cutover. Credential installation is the next owner-operated step. Authenticated canary execution and persistent activation each require separate authorization. [Credential delivery procedure](docs/PROSPECTIVE_CANARY_PROVISIONING.md#deliver-the-credential-and-stage-the-separate-canary-approval)
+
+### S07.P03 — Production provisioning complete
+
+**Owner confirmed 2026-12-13 UTC.** Checkpoint subject `S07.P03: Record production provisioning completion`, following the accepted operational ledger cutover. The owner confirmed successful installation of the systemd CBBD credential source with `root:root` ownership and mode `0600`. The installed release is `c90ba7c25fe8f07a58134297283270423e5b8d8b`. Private host evidence, credential contents and the configuration remain outside Git. [Provisioning and credential procedure](docs/PROSPECTIVE_CANARY_PROVISIONING.md#deliver-the-credential-and-stage-the-separate-canary-approval)
+
+**Documentation verification.** All 191 offline tests passed with `env -u CBBD_API_KEY python3 tools/check.py`. The installed authorization schema was checked offline against the private pin.
+
+**Exit gate.** Production provisioning is complete. The owner must separately authorize the manual 15-leg canary with at most 18 attempts, 512 MiB, 45 minutes and zero incremental cost. Verified opening and closing account observations reconcile automatically against the shared ledger. Protected evaluation data and persistent scheduling are outside the canary scope.
