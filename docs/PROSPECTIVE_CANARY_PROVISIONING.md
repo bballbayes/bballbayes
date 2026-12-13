@@ -207,6 +207,8 @@ sudo systemctl stop bballbayes-prospective.socket 'bballbayes-prospective@*.serv
 sudo systemctl list-units --state=active,activating 'bballbayes-prospective*'
 ```
 
+For the response-contract incident in the closed canary, follow the separately gated [controlled recovery procedure](PROSPECTIVE_CANARY_RECOVERY.md).
+
 ## Roll back the ledger handover
 
 Keep senders quiesced. A rollback always moves the **current** migrated ledger and original lock back. The pre-cutover backup is evidence and may be used for separately reviewed disaster recovery only. Restoring it over post-cutover attempts would lose account history. Reconcile ledger and raw store hashes, reconcile actual shared charges including transport ambiguity, and retain the 2027 evidence privately. Leave the fence in place and refer any incident, unresolved attempt or live reservation for owner review.

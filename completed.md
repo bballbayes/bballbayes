@@ -374,3 +374,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Acceptance evidence.** The focused schema tests exercise all data route profiles, and the simulated canary uses nonempty synthetic play responses with both classes of null values. The play fixtures were independently checked against the pinned OpenAPI properties. `env -u CBBD_API_KEY python3 tools/check.py` passed all 193 offline tests. The frozen D-04 digest, staged disclosure audit, `git diff --check` and strict Git integrity checks passed. The operational quarantine is owner-only. Its raw bytes and receipt were outside the implementation workspace.
 
 **Exit gate.** Review the correction and its new software fingerprint before any separately authorized deployment or canary. The closed authorization, incident latch and operational evidence remain intact. This work issued no API requests.
+
+### S07.P03 — Validator acceptance and controlled canary recovery
+
+**Owner accepted 2026-12-13 UTC.** Checkpoint subject `S07.P03: Record canary validator acceptance and recovery plan`. The owner verified the original quarantine hash and reported that all 545 play records passed read-only replay with validator commit `d654081d7e580742dadaac2f39f7476d023820ae`. The replay distinguished null shot objects from shots with missing or observed coordinates. The original response, receipt, availability disposition and request history remain the evidence record.
+
+**Verification.** An exact release archive reproduced the corrected software fingerprint. An in-memory repin of the private predecessor configuration changed the manifest and configuration digests while preserving the requests, game identities, paths and contract digest. The recovery procedure accounts for verified captures, offline revalidation and unfinished live legs without changing production. All 193 offline regressions passed with `env -u CBBD_API_KEY python3 tools/check.py`. [Controlled recovery procedure](docs/PROSPECTIVE_CANARY_RECOVERY.md)
+
+**Exit gate.** The recovery checkpoint is local for independent GitHub review. The original authorization remains closed and the incident latched. Review the successor pin and a recovery-only implementation before separately authorizing production installation, incident resolution or further authenticated work.
