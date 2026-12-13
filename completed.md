@@ -366,3 +366,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Documentation verification.** All 191 offline tests passed with `env -u CBBD_API_KEY python3 tools/check.py`. The installed authorization schema was checked offline against the private pin.
 
 **Exit gate.** Production provisioning is complete. The owner must separately authorize the manual 15-leg canary with at most 18 attempts, 512 MiB, 45 minutes and zero incremental cost. Verified opening and closing account observations reconcile automatically against the shared ledger. Protected evaluation data and persistent scheduling are outside the canary scope.
+
+### S07.P03 — Correct prospective OpenAPI response validation
+
+**Verified 2026-12-13 UTC.** Checkpoint subject `S07.P03: Correct prospective OpenAPI response validation`. The owner confirmed that the first manual canary stopped on an HTTP 200 play response with a response-contract incident and reconciled quota. The validator now accepts a null shot object and independently nullable coordinates. The audit covered all prospective endpoint validators against the pinned OpenAPI v1.32.1 contract, including required presence, nullable values and nested structures. [Response contract audit](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md#pinned-response-contract-audit)
+
+**Acceptance evidence.** The focused schema tests exercise all data route profiles, and the simulated canary uses nonempty synthetic play responses with both classes of null values. The play fixtures were independently checked against the pinned OpenAPI properties. `env -u CBBD_API_KEY python3 tools/check.py` passed all 193 offline tests. The frozen D-04 digest, staged disclosure audit, `git diff --check` and strict Git integrity checks passed. The operational quarantine is owner-only. Its raw bytes and receipt were outside the implementation workspace.
+
+**Exit gate.** Review the correction and its new software fingerprint before any separately authorized deployment or canary. The closed authorization, incident latch and operational evidence remain intact. This work issued no API requests.

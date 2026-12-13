@@ -36,6 +36,8 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 **D-02 automatic prospective quota reconciliation, 2026-12-13 UTC.** The owner directed an end to routine manual dashboard checks. Use the shared ledger, verified authenticated account observations and subsequent accepted metered headers for canary and shadow acquisition. A first probe without a prior observation uses the month’s allowance bounded by recorded and explicitly bounded unrecorded attempts. Keep the project-attempt ceiling, approved external commitments and the shared metering ceiling independent. Retain manual intervention for quota discrepancies and other anomalies. This supersedes the routine prospective dashboard requirement. Cutover, authenticated canary execution and persistent activation remain separately authorized. [Quota controls](docs/PROSPECTIVE_ACQUISITION_SPEC.md)
 
+**D-02 prospective response contract correction, 2026-12-13 UTC.** The first manual canary stopped when the installed play validator quarantined contract-permitted null shot fields. Correct the selected response fields against the existing OpenAPI v1.32.1 pin while retaining the independent scope, account and availability controls. Preserve the original quarantine and its disposition. The software fingerprint changes with the correction, so a future deployment requires review of a new configuration pin and separate canary authorization. [Response contract audit](docs/PROSPECTIVE_WORKSTATION_REHEARSAL.md#pinned-response-contract-audit)
+
 ## D-03 through D-06 — Open design and release decisions
 
 | ID and status | Required decision, alternatives, and evidence |

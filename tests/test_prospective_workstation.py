@@ -20,6 +20,8 @@ from scripts.prospective.transport import HttpsTransport, TransportRejected, cla
 from scripts.s05r_preflight import next_reset
 from test_prospective_acquisition import BUDGET, MANIFEST, NOW, QUERY, TIP, FakeClock, game, info, reply, scenario
 
+from test_prospective_schemas import play_fixture, shot_fixture
+
 CANARY_NOW = NOW + timedelta(days=1)
 DUMMY = "synthetic-workstation-rehearsal-only"
 
@@ -243,6 +245,12 @@ class WorkstationTest(unittest.TestCase):
                     "startTimeTbd": False, "homePoints": 71, "awayPoints": 68,
                     "awayTeamId": 99 if mismatched else 67,
                 } for game_id in (123, 456)])
+            if target.startswith("/plays/game/"):
+                game_id = int(target.rsplit("/", 1)[1])
+                return reply([
+                    play_fixture(game_id, TIP),
+                    play_fixture(game_id, TIP, id=2, shotInfo=shot_fixture({"x": None, "y": 4.5})),
+                ])
             return reply([])
 
         def authorization():
