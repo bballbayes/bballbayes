@@ -350,3 +350,11 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Acceptance evidence.** `env -u CBBD_API_KEY python3 tools/check.py` passed all 191 synthetic tests. Tests verify opening reconciliation from a legacy observation without dashboard input, new-month bootstrap, unexplained metering changes, uncertain charges, failed probes and the existing bounded canary controls. Verified the legacy anchor on the operational ledger with a read-only connection, checked the private configuration and code fingerprint, and confirmed the D-04 digest, staged disclosure review, Git integrity and `git diff --check`.
 
 **Exit gate.** Automatic prospective metering reconciliation replaces routine dashboard inputs and latches anomalies for review. The owner can independently review the configuration and the quota implementation before any separately authorized cutover or authenticated canary. No additional authenticated requests, operational ledger migration, host installation or persistent activation occurred.
+
+### S07.P03 — Operational ledger cutover acceptance
+
+**Owner accepted 2026-12-13 UTC.** Checkpoint subject `S07.P03: Record owner acceptance of operational ledger cutover`, based on installed, published release `c90ba7c25fe8f07a58134297283270423e5b8d8b`. The owner reported that the installed configuration matched the private canary pin and systemd validation passed. The owner verified preservation of all 471 original request rows, the backup checksum, the original account lock inode and the legacy dispatcher fence. The production socket was disabled and inactive at acceptance. Raw records, host checksums, inode values and the configuration remain private. [Cutover and rollback procedure](docs/PROSPECTIVE_CANARY_PROVISIONING.md#operational-ledger-cutover)
+
+**Documentation verification.** `env -u CBBD_API_KEY python3 tools/check.py` passed all 191 offline tests. Link, disclosure and Git integrity checks passed.
+
+**Exit gate.** This accepts the ledger cutover. Credential installation is the next owner-operated step. Authenticated canary execution and persistent activation each require separate authorization. [Credential delivery procedure](docs/PROSPECTIVE_CANARY_PROVISIONING.md#deliver-the-credential-and-stage-the-separate-canary-approval)
