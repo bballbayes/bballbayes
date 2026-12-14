@@ -196,9 +196,25 @@ Stop on any discrepancy. Keep the original receipts, capture and quarantine byte
 
 Review the [paired exchange helper](operations/exchange_recovery_pair.py). Each path exchange is atomic on its own filesystem. The two together can be interrupted between exchanges. Keep the socket inactive and the activation absent. The helper checks the old pair before changing paths and reverses the first exchange if the second exchange fails. The original release and configuration are retained in the two staging entries.
 
+### Verify the current pair and window without exchanging either path
+
+Supply the full SHA of the reviewed exchange-helper correction. The helper runs the real worker fingerprint action for both application trees, verifies both configuration hashes and the backup under the account lock, and reports the proposed window from the private plan. A mixed pair, invalid backup, unreadable window or expired window is a stop for this preflight. An expired proposal remains private evidence and cannot authorize recovery.
+
+```bash
+read -r -p 'Full SHA of the reviewed exchange-helper correction: ' exchange_revision
+test "$(git rev-parse --verify "$exchange_revision^{commit}")" = "$exchange_revision"
+git merge-base --is-ancestor "$rev" "$exchange_revision"
+quiet
+git show "$exchange_revision:docs/operations/exchange_recovery_pair.py" |
+    sudo /usr/bin/python3 -IB - "$opt" "$etc" "$data" "$backup" "$stage" "$next" \
+        "$inode" "$old" "$new" "$before_bytes" "$after_bytes" --verify-only
+```
+
+After the read-only preflight and separate deployment approval, use the same reviewed helper for the exchange.
+
 ```bash
 exchange_pair() {
-    git show "$procedure:docs/operations/exchange_recovery_pair.py" |
+    git show "$exchange_revision:docs/operations/exchange_recovery_pair.py" |
         sudo /usr/bin/python3 -IB - "$opt" "$etc" "$data" "$backup" "$stage" "$next" "$inode" "$1" "$2" "$3" "$4"
 }
 ```
