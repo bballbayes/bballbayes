@@ -1,6 +1,6 @@
 # BBallBayes system state
 
-**Verified 2026-12-14 UTC.** Checkpoint subject `S07.P03: Verify recovery pairs with the reviewed fingerprint action`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
+**Verified 2026-12-14 UTC.** Checkpoint subject `S07.P03: Record Gate 1 acceptance and prepare incident resolution`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
 
 | Area | Current state |
 | --- | --- |
@@ -9,6 +9,6 @@
 | Canary | The offline broker enforces 15 ordered legs, including distinct opening and closing account probes, and bounds resumed work to the original 45-minute approval, 18 aggregate attempts and 512 MiB. The tracked policy pins the order and reviewed software. The private configuration pins the verified games, one UTC day, host UIDs, the local provider contract digest and the software fingerprint. The owner verified the installed release and private configuration. The first manual canary stopped on a play-response contract incident. The owner closed its authorization. The owner accepted the corrected validator after matching the private quarantine hash and validating the response offline. Offline recovery reuses five captures and one offline-revalidated quarantine, then permits nine new nominal requests and at most ten within the cumulative 18-attempt cap. The separately approved maintenance command verifies the source and records incident resolution after successor binding. Production endpoint coverage remains incomplete. |
 | Operations | The owner verified operational cutover, preservation of all 471 original requests, the backup checksum, the original lock inode and the legacy dispatcher fence. The owner verified the socket is disabled and inactive after closing the canary. The response-contract incident remains latched. The owner confirmed installation of the systemd credential source with root ownership and mode 0600. Boot, logout and storage-unlock evidence remains pending. |
 | Research controls | D-04, DATA-02, the protected ending-year-2026 holdout, archived benchmarks, qualification findings and all model and release gates remain in force. |
-| Synchronization | The production release is the owner-confirmed published `c90ba7c`. The owner confirmed publication and independent review of recovery implementation `3578d3d`. Private host evidence and pins stay outside Git. |
+| Synchronization | The owner confirmed verified Gate 1 installation of independently reviewed `3578d3d`. The retained rollback release is `c90ba7c`. Private host evidence and pins stay outside Git. |
 
-**Next action.** The owner reported that the exchange helper omitted the worker fingerprint action. Run the corrected read-only pair and window checks before retrying the exchange. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)
+**Next action.** Run the owner-side read-only Gate 2 preflight. Incident resolution and authenticated recovery await their respective approvals. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)

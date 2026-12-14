@@ -250,7 +250,39 @@ Expect the verified predecessor pair. After manifest succession, a rollback need
 
 ## Gate 2 — Offline incident resolution
 
-Obtain a distinct owner approval for maintenance. Reconfirm the disabled, inactive socket, absent activation, original lock and expected incident. Revalidate the backup against current evidence before maintenance. Review the exact plan and canonical digest. Only then install the root-owned recovery plan and separate maintenance approval according to the [offline incident procedure](PROSPECTIVE_CANARY_RECOVERY.md#4-resolve-the-incident-only-under-a-separate-maintenance-approval). The approval must identify the successor configuration, plan digest, approval time and distinct maintenance identity. Treat manifest succession and latch release as the explicit effects of that later command. An interruption can leave the successor bound while the latch still holds.
+Gate 1 is owner-accepted. Use the same private Gate 1 terminal, where `stage` and `next` now refer to the retained predecessor pair. Keep shared account clients paused. The [Gate 2 helper](operations/prepare_recovery_resolution.py) verifies the installed and retained software fingerprints, the exact configuration files and canonical pins, the private candidate and UTC window, the original lock, backup integrity, and the expected fence, incident and predecessor binding. It reruns source validation as the dispatcher with read-only databases and network access disabled.
+
+Run the read-only preflight. The proposed window may still be upcoming. It must have time remaining when maintenance runs.
+
+```bash
+read -r -p 'Full SHA of the reviewed Gate 2 procedure commit: ' gate2_revision
+test "$(git rev-parse --verify "$gate2_revision^{commit}")" = "$gate2_revision"
+gate2() (
+    set -euo pipefail
+    git show "$gate2_revision:docs/operations/prepare_recovery_resolution.py" |
+        sudo /usr/bin/python3 -IB - "$1" "$backup" "$stage" "$next" "$inode"
+)
+quiet && gate2 check
+```
+
+Expect `Gate 2 preflight passed`. If the window expired, preserve the expired candidate and prepare a fresh private candidate against the installed reviewed application and configuration, using the corrected generator. Then rerun the preflight. Keep any existing installed maintenance approval for review if an earlier Gate 2 attempt reached staging.
+
+Under distinct owner approval for offline maintenance, stage the controls. The helper derives both digests, the actual UTC approval time and a distinct maintenance identifier. It preserves the private candidate and refuses to overwrite an existing maintenance approval.
+
+```bash
+read -r -p 'Type APPROVE-GATE-2 to approve offline incident resolution: ' gate2_approval
+test "$gate2_approval" = APPROVE-GATE-2 && quiet && gate2 stage
+```
+
+Expect `Private Gate 2 plan and maintenance approval staged.` Run the execution block only under that approval. It repeats the preflight and checks the installed plan and maintenance approval immediately before invoking the reviewed worker.
+
+```bash
+quiet && gate2 confirm &&
+    sudo -u bballbayes-dispatch /usr/bin/python3 -IB \
+        /opt/bballbayes/app/tools/prospective_worker.py resolve-recovery
+```
+
+Expect `Recovery manifest and incident resolution recorded.` This command advances the manifest and releases the expected incident latch under the original lock. Stop on any failed check. An interrupted command can leave the successor bound with the latch still held. Keep the socket inactive and retain the controls and backup for review. [Offline incident procedure](PROSPECTIVE_CANARY_RECOVERY.md#4-resolve-the-incident-only-under-a-separate-maintenance-approval)
 
 ## Gate 3 — Authenticated recovery
 
