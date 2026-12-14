@@ -27,6 +27,7 @@ REPLAY_COMMITS = (
 )
 
 sys.path.insert(0, str(APP))
+from scripts.prospective import schemas  # Preload reviewed endpoint checks before Landlock.
 from scripts.cbbd_cache import CacheError
 from scripts.prospective.clock import host_clock
 from scripts.prospective.configuration import Configuration, code_sha256, read_control
