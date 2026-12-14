@@ -135,7 +135,27 @@ after_bytes=$(sudo sha256sum "$next" | cut -d' ' -f1)
 printf '%s\n' "$after_bytes" | sudo tee "$backup/successor.file.sha256" >/dev/null
 ```
 
-Retain the exact successor file hash and canonical configuration digest in the private evidence record. Use the [recovery plan fields](PROSPECTIVE_CANARY_RECOVERY.md#private-recovery-plan) to prepare a private candidate `recovery.json` outside Git. Use a proposed future recovery window in the original UTC quota month, an actual prior validation timestamp and a fresh identity. A candidate window grants no authority. Use the exact closed approval and independently retained replay payload hash. Compare the six receipt pins to a private inventory before using the plan. If any owner evidence is missing or the original quota month has ended, stop and review.
+Retain the exact successor file hash and canonical configuration digest in the private evidence record.
+
+### Generate the private candidate automatically
+
+Use the same Gate 1 shell, the first attempt ID from the private original canary inventory and the full SHA of the reviewed candidate-preparation procedure commit. Review the [candidate generator](operations/prepare_recovery_candidate.py) before running it.
+
+```bash
+read -r -p 'Full SHA of the reviewed candidate-procedure commit: ' candidate_procedure
+test "$(git rev-parse --verify "$candidate_procedure^{commit}")" = "$candidate_procedure"
+git merge-base --is-ancestor "$rev" "$candidate_procedure"
+read -r -p 'First original canary attempt ID: ' first_attempt
+quiet
+git show "$candidate_procedure:docs/operations/prepare_recovery_candidate.py" |
+    sudo /usr/bin/python3 -IB - "$stage" "$backup" "$next" "$inode" "$first_attempt"
+```
+
+The generator finds the uniquely matching archived canary approval in the existing control directory or private deployment backup, using the `approval.closed*.json` convention. It takes the original account lock and checks the original binding, fence and incident. As the dispatcher identity, it opens both SQLite databases read-only, retrieves the six exact stored receipt hashes and verifies all eight original attempts, the retained captures and the quarantine against the corrected validator.
+
+The original replay procedure did not mandate a timestamp artifact. If an existing root-controlled `offline-replay.json` in the private deployment backup or control directory contains a matching attempt, payload, receipt and contract hash, `result` of `passed`, trusted `validator_commit` and an eligible `validated_at`, the generator retains that timestamp. The field names are `attempt`, `payload_sha256`, `receipt_sha256`, `contract_sha256`, `result`, `validator_commit` and `validated_at`. When no uniquely matching timestamp is available, the successful read-only replay's UTC completion time becomes the validation timestamp. Original receipt times and availability remain unchanged.
+
+The generator writes a new private `$backup/recovery.json` and prints its canonical digest and timestamp provenance. It creates a unique authorization ID and proposes a 45-minute window beginning ten minutes after verification. If that interval cannot fit the reviewed manifest, original quota month or reset guard, it stops without creating the file. The proposal grants no authority. Keep the file and digest private, and leave activation and maintenance approvals absent.
 
 ### 4. Verify the source evidence without writing to the ledger or store
 
