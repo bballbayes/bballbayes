@@ -72,7 +72,7 @@ class Transition:
     approval: str
 
 
-def bind_manifest(store, transition, ledger):
+def bind_manifest(store, transition, ledger, *, expected_incident=None):
     db, manifest = store.db, store.manifest
     expected = manifest.sha256
     row = db.execute("SELECT manifest FROM partition_binding WHERE partition=?", (PARTITION,)).fetchone()
@@ -87,7 +87,7 @@ def bind_manifest(store, transition, ledger):
     if (transition is None or ledger is None or transition.previous != row[0]
             or transition.successor != expected
             or not re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", transition.approval)
-            or not ledger.transition_ready()):
+            or not ledger.transition_ready(expected_incident=expected_incident)):
         raise Rejected("Store is bound to a different manifest. A quiescent, approved transition is required.")
     parse_stamp(transition.approved_at)
     if not store.known_manifest(transition.previous):

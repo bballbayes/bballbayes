@@ -25,7 +25,7 @@ def heartbeat_stale(record, now):
     return record is None or not timedelta(0) <= now - parse_stamp(record["at"]) <= STALE_AFTER
 
 
-def report(store, ledger, now, budget, *, previous, audited, status, capacity=None):
+def report(store, ledger, now, budget, *, previous, audited, status, capacity=None, recovery=False):
     ready = store.db.execute(
         "SELECT COUNT(*) FROM due_slots WHERE disposition IS NULL AND ready<=?", (stamp(now),),
     ).fetchone()[0]
@@ -60,6 +60,8 @@ def report(store, ledger, now, budget, *, previous, audited, status, capacity=No
         "last_audit": stamp(now) if audited else (previous or {}).get("last_audit"),
         "warnings": warnings,
     }
+    if recovery:
+        current.update(reused_capture_legs=5, offline_revalidated_legs=1, nominal_recovery_requests=9)
     path = store.root / "health.json"
     with tempfile.NamedTemporaryFile(dir=store.root, prefix=".health-", delete=False) as stream:
         temp = Path(stream.name)

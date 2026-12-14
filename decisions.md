@@ -40,6 +40,8 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 **D-02 canary recovery evidence, 2026-12-13 UTC.** The owner accepted the corrected validator after the quarantined response passed read-only replay. Preserve the original quarantine and carry reviewed prior captures as linked evidence. A same-window replay is unavailable after closure and expiry. The existing full canary cannot fit within the original cumulative cap after the issued attempts. A recovery-only continuation is proposed for separate review, with live account probes and explicit carry-forward criteria. [Controlled recovery procedure](docs/PROSPECTIVE_CANARY_RECOVERY.md)
 
+**D-02 bounded canary recovery implementation (S07.P03), 2026-12-14 UTC.** The owner accepted the recovery architecture from published `111a3de` and authorized offline implementation. Use five verified captures and the offline-validated quarantined play as linked evidence. A fresh full canary would require at least 23 cumulative attempts. The recovery plan leaves nine new nominal requests, including separate automated opening and closing quota observations, and at most one additional attempt within the cumulative ceiling of 18. Advance the manifest while the exact incident remains latched, then append the resolution and release that latch in one transaction under the existing lock. Deployment, incident resolution and authenticated continuation require separate approvals. [Controlled recovery procedure](docs/PROSPECTIVE_CANARY_RECOVERY.md)
+
 ## D-03 through D-06 — Open design and release decisions
 
 | ID and status | Required decision, alternatives, and evidence |

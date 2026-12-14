@@ -158,13 +158,15 @@ class Authorization:
     begin: datetime
     permit: Permit
     budget: Budget
+    recovery_sha256: str | None = None
 
     @classmethod
     def read(cls, doc, config, mode, now):
+        fields_for_mode = ("recovery_sha256",) if mode == "recovery" else ()
         exact_fields(doc, ("authorization", "mode", "not_before", "expires", "configuration_sha256",
-                           "enabled", "workspace_bytes", "budget"))
+                           "enabled", "workspace_bytes", "budget", *fields_for_mode))
         begin, expiry = parse_stamp(doc["not_before"]), parse_stamp(doc["expires"])
-        if (mode not in ("shadow", "canary") or doc["mode"] != mode or doc["configuration_sha256"] != config.pin
+        if (mode not in ("shadow", "canary", "recovery") or doc["mode"] != mode or doc["configuration_sha256"] != config.pin
                 or not isinstance(doc["authorization"], str)
                 or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", doc["authorization"])
                 or not config.manifest.start <= begin <= now < expiry <= config.manifest.stop):
@@ -172,9 +174,14 @@ class Authorization:
         permit = Permit(config.manifest.sha256, expiry, doc["enabled"], doc["workspace_bytes"])
         permit.check(config.manifest, now)
         budget = Budget(**exact_fields(doc["budget"], (field.name for field in fields(Budget))))
-        if mode == "canary":
+        if mode != "shadow":
             check_canary(config, begin, expiry, permit, budget)
-        return cls(doc["authorization"], mode, begin, permit, budget)
+        recovery_sha256 = doc.get("recovery_sha256")
+        if mode == "recovery" and (budget.job_limit != MAX_CANARY_ATTEMPTS
+                                   or not isinstance(recovery_sha256, str)
+                                   or not re.fullmatch(r"[0-9a-f]{64}", recovery_sha256)):
+            raise Rejected("Recovery requires a specific evidence pin and cumulative attempt ceiling.")
+        return cls(doc["authorization"], mode, begin, permit, budget, recovery_sha256)
 
 
 def check_canary(config, begin, expiry, permit, budget):

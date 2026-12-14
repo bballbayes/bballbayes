@@ -4,6 +4,7 @@ import argparse
 from datetime import timedelta
 from pathlib import Path
 import os
+import re
 import socket
 import sqlite3
 import sys
@@ -18,8 +19,11 @@ from scripts.prospective.clock import host_clock
 from scripts.prospective.configuration import Authorization, Configuration, code_sha256, exact_fields, read_control
 from scripts.prospective.contracts import Rejected, parse_stamp
 from scripts.prospective.dispatcher import StorageFailure
-from scripts.prospective.isolation import authenticate_peer, close_inherited, kernel_filesystem, seal_role
+from scripts.prospective.isolation import (
+    authenticate_peer, close_inherited, kernel_filesystem, seal_role, seal_socket_creation,
+)
 from scripts.prospective.ledger import account_session
+from scripts.prospective.recovery import RecoveryPlan, resolve
 from scripts.prospective.runtime import run_work
 from scripts.prospective.store import Transition, acquisition_store
 from scripts.prospective.transport import HttpsTransport, credential
@@ -27,7 +31,9 @@ from scripts.prospective.transport import HttpsTransport, credential
 CONTROL = "/etc/bballbayes-prospective/dispatcher.json"
 SOCKET = "/run/bballbayes-prospective.sock"
 TRANSITION = "/etc/bballbayes-prospective/transition.json"
-ACTIONS = {b"T": "shadow", b"C": "canary"}
+RECOVERY = "/etc/bballbayes-prospective/recovery.json"
+RESOLUTION = "/etc/bballbayes-prospective/recovery-resolution.json"
+ACTIONS = {b"T": "shadow", b"C": "canary", b"R": "recovery"}
 HOST_FILES = ("/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf", "/etc/gai.conf", "/etc/host.conf")
 
 
@@ -67,7 +73,8 @@ def broker(stream, config_path):
         raise Rejected("Unapproved workstation client.")
     action = read_byte(stream, 3)
     mode = ACTIONS.get(action)
-    if mode != ("shadow" if allowed == config.planner_uid else "canary"):
+    modes = {"shadow"} if allowed == config.planner_uid else {"canary", "recovery"}
+    if mode not in modes:
         raise Rejected("Operation is outside the authenticated peer role.")
     if not (set(config.manifest.routes) - {"/info"}) <= schemas.CHECKS.keys():
         raise Rejected("A reviewed endpoint validation profile is required.")
@@ -81,6 +88,7 @@ def broker(stream, config_path):
         return Authorization.read(read_control(config.approval), config, mode, reading.now)
 
     activation = authorization()
+    recovery = RecoveryPlan.read(read_control(RECOVERY)) if mode == "recovery" else None
     credential_dir = Path(os.environ.get("CREDENTIALS_DIRECTORY", ""))
     if not credential_dir.is_absolute() or not credential_dir.is_dir():
         raise Rejected("A systemd credential mount is required.")
@@ -100,7 +108,8 @@ def broker(stream, config_path):
     kernel_filesystem((credential_dir, Path("/usr/lib")), (config.ledger, config.state), trusted_files)
     with account_session(config.ledger, allow_migration=False) as ledger:
         with acquisition_store(config.state, config.manifest) as store:
-            health = run_work(ledger, store, config, authorization, transport, host_clock, time.sleep)
+            health = run_work(ledger, store, config, authorization, transport, host_clock, time.sleep,
+                              recovery=recovery)
     print(canonical_json(health), flush=True)
     stream.sendall(b"K" if health["status"] in {"idle", "tick-complete", "canary-complete"} else b"E")
 
@@ -124,9 +133,33 @@ def transition_store(config_path, approval_path):
             pass
 
 
+def resolve_recovery(config_path, plan_path, resolution_path):
+    config = Configuration.from_document(read_control(config_path))
+    plan = RecoveryPlan.read(read_control(plan_path))
+    approval = exact_fields(read_control(resolution_path),
+                            ("configuration_sha256", "recovery_sha256", "approved_at", "authorization"))
+    reading = host_clock()
+    if (os.getuid() != config.broker_uid or os.geteuid() != config.broker_uid
+            or config.manifest.code_sha256 != code_sha256(ROOT) or not reading.trusted
+            or approval["configuration_sha256"] != config.pin or approval["recovery_sha256"] != plan.pin
+            or not isinstance(approval["authorization"], str)
+            or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", approval["authorization"])
+            or approval["authorization"] == plan.authorization
+            or not timedelta(0) <= reading.now - parse_stamp(approval["approved_at"]) <= timedelta(minutes=45)):
+        raise Rejected("No verified recovery maintenance approval.")
+    close_inherited()
+    seal_socket_creation()
+    with account_session(config.ledger, allow_migration=False) as ledger:
+        if os.path.lexists(config.approval) or os.path.lexists(SOCKET):
+            raise Rejected("Close activation and stop the socket before recovery maintenance.")
+        kernel_filesystem((Path("/usr/lib"),), (config.ledger, config.state))
+        resolve(ledger, config, plan, approval["authorization"], reading.now)
+    print("Recovery manifest and incident resolution recorded.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("tick", "canary", "broker", "fingerprint", "transition"))
+    parser.add_argument("action", choices=("tick", "canary", "recovery", "broker", "fingerprint", "transition", "resolve-recovery"))
     args = parser.parse_args()
     try:
         if args.action == "fingerprint":
@@ -135,12 +168,15 @@ def main():
         if args.action == "transition":
             transition_store(CONTROL, TRANSITION)
             return 0
+        if args.action == "resolve-recovery":
+            resolve_recovery(CONTROL, RECOVERY, RESOLUTION)
+            return 0
         if args.action == "broker":
             with socket.socket(fileno=os.dup(0)) as stream:
                 broker(stream, CONTROL)
             return 0
-        return client(b"T" if args.action == "tick" else b"C")
-    except (OSError, ValueError, CacheError, StorageFailure, sqlite3.Error):
+        return client({"tick": b"T", "canary": b"C", "recovery": b"R"}[args.action])
+    except (OSError, ValueError, TypeError, KeyError, CacheError, StorageFailure, sqlite3.Error):
         print("Prospective workstation operation stopped before further dispatch.", file=sys.stderr)
         return 1
 

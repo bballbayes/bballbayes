@@ -296,8 +296,8 @@ class Ledger:
                 raise QuotaMismatch(balance, low, high)
             return {"minimum_remaining": low, "maximum_remaining": high}
 
-    def transition_ready(self):
-        return (not self.unresolved() and self.incident() is None and self.db.execute(
+    def transition_ready(self, *, expected_incident=None):
+        return (not self.unresolved() and self.incident() == expected_incident and self.db.execute(
             "SELECT 1 FROM prospective_reservations WHERE remaining>0 LIMIT 1",
         ).fetchone() is None)
 

@@ -55,6 +55,11 @@ class Slot:
         return cls(key, parse_stamp(due), parse_stamp(expiry), priority, Request.decode(query), depth, bool(durable))
 
 
+def manual_canary_slot(request, configuration, authorization, begin, expires, index, *, mode="canary"):
+    slot = Slot.create(request, begin, MANUAL_CANARY, series=f"{mode}-{configuration}-{authorization}-{index}")
+    return Slot(slot.id, slot.due, expires, slot.priority, request, 0, False)
+
+
 class Queue:
     def __init__(self, db):
         self.db = db

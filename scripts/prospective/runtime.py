@@ -5,13 +5,20 @@ from scripts.prospective.contracts import INFO, Rejected, Request, parse_stamp
 from scripts.prospective.dispatcher import Dispatcher
 from scripts.prospective.monitoring import last_health, report
 from scripts.s05r_preflight import PROJECT_ATTEMPT_LIMIT
-from scripts.prospective.queue import MANUAL_CANARY, RUN_ATTEMPTS, RUN_SECONDS, Slot
+from scripts.prospective.queue import RUN_ATTEMPTS, RUN_SECONDS, manual_canary_slot
+from scripts.prospective.recovery import QUARANTINED_LEG, check_resolution, require_source
 
 
-def run_work(ledger, store, config, authorization, transport, clock, wait):
+def run_work(ledger, store, config, authorization, transport, clock, wait, *, recovery=None):
     approved = authorization()
-    if approved.mode == "canary":
+    if approved.mode != "shadow":
         check_canary(config, approved.begin, approved.permit.expires, approved.permit, approved.budget)
+
+    if approved.mode == "recovery":
+        if recovery is None:
+            raise Rejected("Recovery requires an owner-pinned evidence plan.")
+        recovery.check_activation(approved, config)
+        check_resolution(ledger, config, recovery)
 
     def current_permit():
         present = authorization()
@@ -32,14 +39,17 @@ def run_work(ledger, store, config, authorization, transport, clock, wait):
                       previous=previous, audited=audit, status="incident", capacity=approved.permit.workspace_bytes)
     reading = dispatcher.check()
     deadline = reading.elapsed + RUN_SECONDS
-    if approved.mode == "canary":
+    if approved.mode != "shadow":
         deadline = min(deadline, reading.elapsed + (
             approved.permit.expires - reading.now - reading.uncertainty).total_seconds())
+        if approved.mode == "recovery":
+            require_source(ledger, store, config, recovery, reading.now)
         status = canary(dispatcher, config, approved, clock, wait, deadline)
     else:
         status = shadow_tick(dispatcher, config, approved, clock, wait, deadline)
     return report(store, ledger, clock().now, approved.budget, previous=previous, audited=audit, status=status,
-                  capacity=approved.permit.workspace_bytes)
+                  capacity=approved.permit.workspace_bytes,
+                  recovery=approved.mode == "recovery")
 
 
 def shadow_tick(dispatcher, config, approved, clock, wait, deadline):
@@ -101,13 +111,14 @@ def shadow(dispatcher, config, approved, clock, wait, deadline, remaining):
 
 def canary(dispatcher, config, approved, clock, wait, deadline):
     """Only the frozen, ordered explicit legs, with no scheduling or expansion."""
-    legs = (Request(INFO), *config.requests, Request(INFO))
-    for index, request in enumerate(legs):
+    legs = tuple(enumerate((Request(INFO), *config.requests, Request(INFO))))
+    if approved.mode == "recovery":
+        legs = (legs[0], *legs[QUARANTINED_LEG + 1:])
+    for position, (index, request) in enumerate(legs):
         is_probe = request.route == INFO
         completed = "verified" if is_probe else "captured"
-        slot = Slot.create(request, approved.begin, MANUAL_CANARY,
-                           series=f"canary-{config.pin}-{approved.identity}-{index}")
-        slot = Slot(slot.id, slot.due, approved.permit.expires, slot.priority, request, 0, False)
+        slot = manual_canary_slot(request, config.pin, approved.identity, approved.begin,
+                                  approved.permit.expires, index, mode=approved.mode)
         disposition = dispatcher.queue.disposition(slot.id)
         if disposition != completed:
             if disposition is not None or dispatcher.ledger.incident() or clock().elapsed >= deadline - 2:
@@ -118,7 +129,7 @@ def canary(dispatcher, config, approved, clock, wait, deadline):
                 return "canary-waiting"
             _, issued = dispatcher.ledger.month_counts(approved.budget.month)
             reserved, _ = dispatcher.ledger.reserved(approved.budget.month)
-            if (issued + reserved + len(legs) - index > approved.budget.job_limit
+            if (issued + reserved + len(legs) - position > approved.budget.job_limit
                     or (not is_probe and not reserve_capacity(dispatcher.ledger, approved.budget, reading.now))):
                 return "budget-paused"
             reservation = dispatcher.ledger.reserve(approved.budget, reading.now, 1, int(not is_probe),
