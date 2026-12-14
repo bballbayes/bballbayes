@@ -390,3 +390,9 @@ Paired team-score MAE in points per team for the fixed retrospective provider-pr
 **Acceptance evidence.** `env -u CBBD_API_KEY python3 tools/check.py` passed all 198 offline regressions. Five synthetic recovery tests cover restart after a temporary failure, interrupted incident resolution, evidence tampering, successor binding, expiry, nominal completion, the cumulative cap and zero-send replay after completion. Verified the frozen D-04 digest, runbook Bash syntax, staged disclosure and Git integrity.
 
 **Exit gate.** Independent review, deployment, production incident resolution and live continuation are separate steps. No production files or records were changed, and no authenticated requests were made.
+
+### S07.P03 — Owner procedure for offline recovery deployment
+
+**Verified 2026-12-14 UTC.** Checkpoint subject `S07.P03: Prepare verified recovery deployment procedure`. The owner confirmed independent review of the published recovery release `3578d3d83e021884f5d5312e7e60f5f70cd329bd`. Prepared owner-executed blocks for a locked, verified backup, release fingerprint and successor configuration verification, a read-only private evidence audit, and the paired software and configuration exchange and rollback. The procedure keeps offline deployment, incident resolution and authenticated recovery at separate approval gates. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)
+
+**Verification.** `env -u CBBD_API_KEY python3 tools/check.py` passed 198 offline regressions. The release archive reproduced the reviewed fingerprint. All nine Bash blocks passed syntax checks. Disposable fixtures verified the backup, successor pin, accepted source and rejection of a wrong quarantine hash without database changes, pair exchange and rollback, and the SQLite sidecar stop. The production latch, service and evidence were outside the verification workspace.

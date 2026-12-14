@@ -2,6 +2,8 @@
 
 The owner accepted validator commit `d654081d7e580742dadaac2f39f7476d023820ae` after a read-only replay of the quarantined play response. The original canary is closed. Its socket is disabled and inactive, and its response-contract incident is latched. The recovery-only runtime has been tested offline. Its production use remains gated. The owner must separately authorize release installation, incident resolution and a new authenticated run. [Cutover and canary controls](PROSPECTIVE_CANARY_PROVISIONING.md) · [Response contract audit](PROSPECTIVE_WORKSTATION_REHEARSAL.md#pinned-response-contract-audit)
 
+For short owner-executed deployment commands pinned to the independently reviewed release, use the [production recovery deployment runbook](PROSPECTIVE_RECOVERY_DEPLOYMENT.md).
+
 ## 1. Freeze the evidence and stage the release
 
 1. Keep the socket inactive, the prior approval closed and other shared-account clients paused. Under the existing account lock, verify the ledger and observation index read-only. Check both integrity and foreign keys, the original lock identity and account fence, final dispositions, zero unresolved attempts and zero unused reservations. Stop on an unexpected writer, attempt, staged object or incident.

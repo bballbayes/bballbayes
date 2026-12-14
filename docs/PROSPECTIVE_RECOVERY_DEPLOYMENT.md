@@ -1,0 +1,202 @@
+# Owner procedure for the reviewed recovery release
+
+The independently reviewed release is `3578d3d83e021884f5d5312e7e60f5f70cd329bd`. Run each block in the same dedicated Bash terminal. Stop on any error and retain the private artifacts. The three gates require separate owner approvals. Keep CBBD and CFBD clients paused throughout. Use the established encrypted storage, including the backup directory, and keep all operational evidence and digests private.
+
+## Gate 1 — Offline production deployment
+
+With separate owner approval, perform local snapshots, offline verification and replacement of the application and dispatcher configuration. Leave the incident latched and both dispatch and scheduling inactive. Retain the previous release and configuration as a pair.
+
+### 1. Pin the reviewed object and confirm quiescence
+
+Run from the local review checkout with both the reviewed release object and the reviewed procedure commit already present.
+
+```bash
+set +x
+set -euo pipefail
+umask 077
+rev=3578d3d83e021884f5d5312e7e60f5f70cd329bd
+new=7d55621178d2777d5276a5732ad67b85db94f1c5a927529921beb18ff9ed3b7e
+old=b64225fc59a46f098a0c1d79472902461d2f9d3bce328bbc042c2ae6bae56c0e
+opt=/opt/bballbayes
+etc=/etc/bballbayes-prospective
+data=/var/lib/bballbayes-prospective
+lock=$data/ledger/pilot.lock
+test "$(git rev-parse --verify "$rev^{commit}")" = "$rev"
+read -r -p 'Full SHA of the reviewed procedure commit: ' procedure
+test "$(git rev-parse --verify "$procedure^{commit}")" = "$procedure"
+git merge-base --is-ancestor "$rev" "$procedure"
+sudo -v
+```
+
+```bash
+quiet() {
+    local enabled active brokers
+    enabled=$(systemctl is-enabled bballbayes-prospective.socket) || test "$enabled" = disabled || return 1
+    active=$(systemctl is-active bballbayes-prospective.socket) || test "$active" = inactive || return 1
+    test "$enabled:$active" = disabled:inactive || return 1
+    brokers=$(systemctl list-units --plain --no-legend --no-pager \
+        --state=activating,active,deactivating,failed 'bballbayes-prospective@*.service') || return 1
+    test -z "$brokers" && sudo test ! -e /run/bballbayes-prospective.sock &&
+        sudo test ! -L /run/bballbayes-prospective.sock &&
+        sudo test ! -e "$etc/approval.json" && sudo test ! -L "$etc/approval.json"
+}
+fp() { /usr/bin/python3 -IB "$1/tools/prospective_worker.py" fingerprint; }
+quiet
+sudo test -f "$lock"
+sudo test ! -L "$lock"
+inode=$(sudo stat -c '%d:%i' "$lock")
+test "$(fp "$opt/app")" = "$old"
+```
+
+Expect the installed production fingerprint to match the previously verified `c90ba7c` release. Independently confirm the planner timer is inactive for its provisioned identity and other account clients are paused. Stop if that verification is unavailable, if a broker instance appears above, or if the recorded lock identity differs from the migration acceptance.
+
+### 2. Stage the release and make a verified private backup
+
+```bash
+stage=$(sudo mktemp -d "$opt/app.before-recovery.XXXXXX")
+sudo chmod 0755 "$stage"
+git archive "$rev" scripts/prospective scripts/cbbd_cache.py scripts/cbbd_normalization.py \
+    scripts/check_cbbd_coverage.py scripts/s05r_preflight.py tools/prospective_worker.py \
+    tools/prospective_canary_plan.py deploy/prospective |
+    sudo tar --no-same-owner -xf - -C "$stage"
+sudo chmod -R a+rX,go-w "$stage"
+test -z "$(sudo find "$stage" \( ! -user root -o -perm /022 -o -type l \) -print -quit)"
+test "$(fp "$stage")" = "$new"
+for unit in bballbayes-prospective.socket bballbayes-prospective@.service; do
+    sudo cmp "$stage/deploy/prospective/$unit" "/etc/systemd/system/$unit"
+done
+```
+
+Expect the reviewed fingerprint and byte-identical installed units. Retain the existing rollback release from the original provisioning.
+
+```bash
+quiet
+backup=$(sudo mktemp -d "$data/cutover-backup/recovery.XXXXXX")
+sudo bash -s -- "$backup" "$opt" "$etc" "$data" "$inode" <<'BACKUP'
+set -euo pipefail
+umask 077
+backup=$1 opt=$2 etc=$3 data=$4 inode=$5
+exec 9<"$data/ledger/pilot.lock"
+flock -xn 9
+test "$(stat -Lc '%d:%i' /proc/self/fd/9)" = "$inode"
+for db in "$data/ledger/requests.sqlite3" "$data/2027/observations.sqlite3"; do
+    test -f "$db" && test ! -L "$db" || exit 1
+    for suffix in -wal -shm -journal; do
+        test ! -e "$db$suffix" && test ! -L "$db$suffix" || exit 1
+    done
+done
+tar --atime-preserve=system -cf "$backup/state.tar" -C "$data" ledger/requests.sqlite3 2027
+tar --atime-preserve=system -cf "$backup/app.tar" -C "$opt" app
+tar --atime-preserve=system -df "$backup/state.tar" -C "$data"
+tar --atime-preserve=system -df "$backup/app.tar" -C "$opt"
+cp -a "$etc/dispatcher.json" "$backup/dispatcher.original.json"
+cmp "$etc/dispatcher.json" "$backup/dispatcher.original.json"
+cd "$backup"
+sha256sum state.tar app.tar dispatcher.original.json > SHA256SUMS
+sync -f "$backup"
+sha256sum --quiet -c SHA256SUMS
+BACKUP
+```
+
+Expect a successful archive comparison and checksum verification. This snapshot includes both databases and the 2027 state tree, including private capture objects and quarantine. The original lock is held but excluded from the archive. Stop on SQLite sidecars, a busy lock, changed bytes, or an unexpected path. Preserve the archived closed approval and original replay evidence separately on the same protected storage.
+
+### 3. Generate and verify the successor configuration
+
+Use the canonical configuration digest from the original private acceptance record. The release archive changes only the software fingerprint in the configuration.
+
+```bash
+read -r -s -p 'Original canonical configuration SHA-256: ' prior_pin
+printf '\n'
+next=$(sudo mktemp "$etc/.dispatcher.before-recovery.XXXXXX")
+sudo /usr/bin/python3 -IB - "$stage" "$backup" "$next" "$new" "$prior_pin" <<'CONFIG'
+import json
+from pathlib import Path
+import sys
+
+app, backup, target = map(Path, sys.argv[1:4])
+expected, prior = sys.argv[4:]
+sys.path.insert(0, str(app))
+from scripts.prospective.configuration import Configuration, code_sha256
+
+doc = json.loads((backup / "dispatcher.original.json").read_bytes())
+before = Configuration.from_document(doc)
+assert before.pin == prior
+doc["manifest"]["code_sha256"] = code_sha256(app)
+after = Configuration.from_document(doc)
+assert after.manifest.code_sha256 == expected and after.pin != before.pin
+assert after.requests == before.requests and after.canary_games == before.canary_games
+target.write_text(json.dumps(doc, sort_keys=True) + "\n", encoding="utf-8")
+(backup / "successor.canonical.sha256").write_text(after.pin + "\n", encoding="ascii")
+CONFIG
+sudo chown root:bballbayes-dispatch "$next"
+sudo chmod 0640 "$next"
+before_bytes=$(sudo sha256sum "$backup/dispatcher.original.json" | cut -d' ' -f1)
+after_bytes=$(sudo sha256sum "$next" | cut -d' ' -f1)
+printf '%s\n' "$after_bytes" | sudo tee "$backup/successor.file.sha256" >/dev/null
+```
+
+Retain the exact successor file hash and canonical configuration digest in the private evidence record. Use the [recovery plan fields](PROSPECTIVE_CANARY_RECOVERY.md#private-recovery-plan) to prepare a private candidate `recovery.json` outside Git. Use a proposed future recovery window in the original UTC quota month, an actual prior validation timestamp and a fresh identity. A candidate window grants no authority. Use the exact closed approval and independently retained replay payload hash. Compare the six receipt pins to a private inventory before using the plan. If any owner evidence is missing or the original quota month has ended, stop and review.
+
+### 4. Verify the source evidence without writing to the ledger or store
+
+Review the [offline verifier](operations/verify_recovery_evidence.py). Supply private paths and the SHA-256 from the accepted quarantine replay. On success, the verifier prints only a summary. It uses immutable SQLite reads after ruling out journal sidecars under the original lock. It opens raw evidence as the existing dispatcher identity.
+
+```bash
+read -r -p 'Private candidate recovery plan path: ' plan
+read -r -p 'Private archived original approval path: ' closed
+read -r -s -p 'Accepted quarantine payload SHA-256: ' quarantine_hash
+printf '\n'
+quiet
+git show "$procedure:docs/operations/verify_recovery_evidence.py" |
+    sudo /usr/bin/python3 -IB - "$stage" "$next" "$plan" "$closed" "$quarantine_hash" "$inode"
+```
+
+Stop on any discrepancy. Keep the original receipts, capture and quarantine bytes, and availability timestamps private. This verification runs the corrected validator on the original payloads and verifies both final matchup identities. It preserves the original quarantine disposition and its null availability.
+
+### 5. Install the verified pair under the lock
+
+Review the [paired exchange helper](operations/exchange_recovery_pair.py). Each path exchange is atomic on its own filesystem. The two together can be interrupted between exchanges. Keep the socket inactive and the activation absent. The helper checks the old pair before changing paths and reverses the first exchange if the second exchange fails. The original release and configuration are retained in the two staging entries.
+
+```bash
+exchange_pair() {
+    git show "$procedure:docs/operations/exchange_recovery_pair.py" |
+        sudo /usr/bin/python3 -IB - "$opt" "$etc" "$data" "$backup" "$stage" "$next" "$inode" "$1" "$2" "$3" "$4"
+}
+```
+
+```bash
+quiet
+exchange_pair "$old" "$new" "$before_bytes" "$after_bytes"
+test "$(fp "$opt/app")" = "$new"
+test "$(fp "$stage")" = "$old"
+test "$(sudo sha256sum "$etc/dispatcher.json" | cut -d' ' -f1)" = "$after_bytes"
+test "$(sudo stat -c '%U:%G:%a' "$etc/dispatcher.json")" = root:bballbayes-dispatch:640
+quiet
+printf 'Verified recovery installation. Keep these rollback paths private.\n%s\n%s\n' "$stage" "$next"
+```
+
+Expect the new fingerprint, the successor file hash, the retained predecessor and an inactive socket. No systemd reload is needed because the installed units matched the release. The private plan remains a candidate until Gate 2. Record the rollback paths in the encrypted owner record before closing the terminal.
+
+If the paired exchange is interrupted, keep the socket inactive. Check both fingerprints and both configuration file hashes before proceeding. A mixed pair requires review of which exchange completed. The verified predecessor remains in the staging pair or the backup. Never restore either operational database to undo an application installation.
+
+### Gate 1 rollback before manifest succession
+
+Use only while the original binding and incident are independently verified to be intact and before Gate 2. If the complete software and configuration exchange succeeded, reverse it with the same checks and lock.
+
+```bash
+quiet
+exchange_pair "$new" "$old" "$after_bytes" "$before_bytes"
+test "$(fp "$opt/app")" = "$old"
+test "$(sudo sha256sum "$etc/dispatcher.json" | cut -d' ' -f1)" = "$before_bytes"
+quiet
+```
+
+Expect the verified predecessor pair. After manifest succession, a rollback needs a separately reviewed forward transition that preserves the ledger and both manifest histories.
+
+## Gate 2 — Offline incident resolution
+
+Obtain a distinct owner approval for maintenance. Reconfirm the disabled, inactive socket, absent activation, original lock and expected incident. Revalidate the backup against current evidence before maintenance. Review the exact plan and canonical digest. Only then install the root-owned recovery plan and separate maintenance approval according to the [offline incident procedure](PROSPECTIVE_CANARY_RECOVERY.md#4-resolve-the-incident-only-under-a-separate-maintenance-approval). The approval must identify the successor configuration, plan digest, approval time and distinct maintenance identity. Treat manifest succession and latch release as the explicit effects of that later command. An interruption can leave the successor bound while the latch still holds.
+
+## Gate 3 — Authenticated recovery
+
+Require independent acceptance of the recorded resolution and a new explicit authenticated authorization before staging a live approval or opening the manual socket. Apply the [bounded continuation procedure](PROSPECTIVE_CANARY_RECOVERY.md#5-authorize-a-bounded-continuation). The window is at most 45 minutes, the workspace at most 512 MiB, and incremental cost zero. The approved plan allows nine new nominal requests and at most ten, with 18 cumulative attempts and automated opening and closing quota reconciliation. Persistent scheduling and protected data remain outside this gate.
