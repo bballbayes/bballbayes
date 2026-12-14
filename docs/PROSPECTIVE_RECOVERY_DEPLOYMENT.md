@@ -286,4 +286,56 @@ Expect `Recovery manifest and incident resolution recorded.` This command advanc
 
 ## Gate 3 — Authenticated recovery
 
-Require independent acceptance of the recorded resolution and a new explicit authenticated authorization before staging a live approval or opening the manual socket. Apply the [bounded continuation procedure](PROSPECTIVE_CANARY_RECOVERY.md#5-authorize-a-bounded-continuation). The window is at most 45 minutes, the workspace at most 512 MiB, and incremental cost zero. The approved plan allows nine new nominal requests and at most ten, with 18 cumulative attempts and automated opening and closing quota reconciliation. Persistent scheduling and protected data remain outside this gate.
+The owner reported that Gate 2 recorded the manifest succession and incident resolution. Confirm independent acceptance of that record and keep all other CBBD and CFBD clients paused. Use the same Gate 1 terminal and private backup. The [Gate 3 helper](operations/prepare_recovery_activation.py) verifies the installed fingerprint, private plan and immutable resolution, successor binding, original lock, dispatcher fence, window, source evidence, storage headroom and the nine-plus-one attempt allowance. It derives conservative bounds from the archived original approval and original reservation records, taking the highest recorded value for each bound. The owner must confirm those bounds still cover outstanding commitments and unrecorded attempts.
+
+### Read-only preflight
+
+```bash
+read -r -p 'Full SHA of the reviewed Gate 3 procedure commit: ' gate3_revision
+test "$(git rev-parse --verify "$gate3_revision^{commit}")" = "$gate3_revision"
+gate3() (
+    set -euo pipefail
+    git show "$gate3_revision:docs/operations/prepare_recovery_activation.py" |
+        sudo /usr/bin/python3 -IB - "$1" "$backup" "$inode"
+)
+quiet && gate3 check
+```
+
+Expect `Gate 3 read-only preflight passed`. Check its reported UTC window. A future window requires waiting until it opens. If it has expired, stop with the recorded resolution intact. The resolution is tied to this exact plan digest, and a new candidate alone cannot authorize recovery. A replacement needs separate review. Stop on any failed check.
+
+### Prepare normal and failure shutdown
+
+```bash
+close_gate3() {
+    local closed result=0
+    if sudo test -f "$etc/approval.json"; then
+        closed=$(sudo mktemp -d "$etc/.recovery-closed.XXXXXX") &&
+            sudo mv -T -- "$etc/approval.json" "$closed/approval.json" || result=1
+    fi
+    sudo systemctl stop bballbayes-prospective.socket 'bballbayes-prospective@*.service' || result=1
+    quiet || result=1
+    return "$result"
+}
+```
+
+### Execute only after explicit Gate 3 authorization
+
+Confirm the exact resolved plan, covered quota commitments, paused shared-account clients, applicable data-use rights, the existing Tier 6 account and zero incremental cost. Keep the persistent timer disabled. Use the existing credential delivery and manual socket.
+
+```bash
+(
+    set -euo pipefail
+    read -r -p 'Type AUTHORIZE-GATE-3 only after approving this live recovery: ' consent
+    test "$consent" = AUTHORIZE-GATE-3
+    quiet
+    gate3 stage
+    trap 'rc=$?; trap - EXIT; close_gate3 || rc=1; exit "$rc"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    sudo systemctl start bballbayes-prospective.socket
+    sudo -u bballbayes-canary /usr/bin/python3 -IB \
+        /opt/bballbayes/app/tools/prospective_worker.py recovery
+)
+```
+
+Expect a successful client exit and private journal status `canary-complete`. The opening and closing authenticated `/info` calls count toward nine nominal requests. The opening reconciliation gates all metered work, and closing reconciliation is required for completion. The runtime enforces at most ten new attempts and 18 cumulative, at most 512 MiB, and the existing authorization window of at most 45 minutes. Routine manual dashboard checks are unnecessary. Keep raw evidence private, exclude protected data and preserve the ledger and the closed approval. The exit handler revokes the live approval and stops the manual socket and broker instances. On any nonzero exit, anomaly or partial result, keep dispatch closed and review the original window and ledger before any separately reviewed resume. [Bounded continuation](PROSPECTIVE_CANARY_RECOVERY.md#5-authorize-a-bounded-continuation)
