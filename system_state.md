@@ -1,6 +1,6 @@
 # BBallBayes system state
 
-**Verified 2026-12-14 UTC.** Checkpoint subject `S07.P03: Automate private recovery candidate preparation`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
+**Verified 2026-12-14 UTC.** Checkpoint subject `S07.P03: Diagnose recovery candidate verification offline`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
 
 | Area | Current state |
 | --- | --- |
@@ -11,4 +11,4 @@
 | Research controls | D-04, DATA-02, the protected ending-year-2026 holdout, archived benchmarks, qualification findings and all model and release gates remain in force. |
 | Synchronization | The production release is the owner-confirmed published `c90ba7c`. The owner confirmed publication and independent review of recovery implementation `3578d3d`. Private host evidence and pins stay outside Git. |
 
-**Next action.** The owner verified successor configuration preparation. Generate and independently review the private recovery candidate before completing Gate 1. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)
+**Next action.** The owner verified successor configuration preparation and reported candidate verification failure. Run the redacted diagnostic before retrying candidate generation. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)

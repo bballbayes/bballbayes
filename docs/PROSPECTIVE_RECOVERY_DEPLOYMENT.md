@@ -157,6 +157,23 @@ The original replay procedure did not mandate a timestamp artifact. If an existi
 
 The generator writes a new private `$backup/recovery.json` and prints its canonical digest and timestamp provenance. It creates a unique authorization ID and proposes a 45-minute window beginning ten minutes after verification. If that interval cannot fit the reviewed manifest, original quota month or reset guard, it stops without creating the file. The proposal grants no authority. Keep the file and digest private, and leave activation and maintenance approvals absent.
 
+### Diagnose a failed candidate generation
+
+Use the reviewed [read-only diagnostic](operations/diagnose_recovery_candidate.py) from the candidate diagnostic commit. Use the same Gate 1 shell and first original attempt ID.
+
+```bash
+read -r -p 'Full SHA of the reviewed diagnostic commit: ' diagnostic
+test "$(git rev-parse --verify "$diagnostic^{commit}")" = "$diagnostic"
+git merge-base --is-ancestor "$rev" "$diagnostic"
+quiet
+git show "$diagnostic:docs/operations/diagnose_recovery_candidate.py" |
+    sudo /usr/bin/python3 -IB - "$stage" "$backup" "$next" "$inode" "$first_attempt"
+```
+
+The diagnostic holds the original lock and checks the root-owned pins and archived approval, identity switch, Landlock, database opens and integrity, fence and incident, binding, receipt and disposition evidence, corrected validation, clock and window. Its output contains check labels, status and fixed error categories. Dependent checks are marked `SKIP` when their inputs fail. It writes no candidate or operational files.
+
+A clean-process synthetic test reproduced the Stage 1 failure at the validator's lazy schema import with `EACCES`. The reviewed production worker preloads the schema module, while the original candidate generator enters Landlock before loading it. If the original path fails at schema loading, the diagnostic repeats verification in a second dispatcher child with the pinned schema loaded before the same Landlock rules. Both paths use the same lock, private evidence, limits and validators. The command exits nonzero when the original path fails, even if the comparison succeeds. A comparison pass identifies the import-order defect. It does not authorize candidate generation or deployment.
+
 ### 4. Verify the source evidence without writing to the ledger or store
 
 Review the [offline verifier](operations/verify_recovery_evidence.py). Supply private paths and the SHA-256 from the accepted quarantine replay. On success, the verifier prints only a summary. It uses immutable SQLite reads after ruling out journal sidecars under the original lock. It opens raw evidence as the existing dispatcher identity.
