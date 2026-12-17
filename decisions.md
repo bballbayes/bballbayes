@@ -44,6 +44,8 @@ IDs are permanent. Keep previous dispositions when a decision changes, and link 
 
 **D-02 recovery execution renewal (S07.P03), 2026-12-17 UTC.** Separate the completed incident resolution and successor manifest from the expiring execution approval. Keep the original plan digest and immutable resolution as evidence anchors. A new root-owned approval pins the independently reviewed renewal runtime, original evidence and same-month window. A software-only installation preserves the active observation binding and private plan. Renew only when all nine nominal requests remain. Retain same-window resume and the original cumulative ceiling. Record the actual execution fingerprint on new receipts and reservations. Local implementation is complete pending owner review and separate operating approvals. [Renewal procedure](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md#renew-the-expired-execution-window)
 
+**D-02 cache-first acquisition proposal (S07.P04 and historical expansion), 2026-12-17 UTC.** The completed canary and the local endpoint inventory support scoped repair, bounded bulk batches and a daily incremental design. Reuse the existing original account lock and reservation ledger. Propose read-only DuckDB analytics on immutable, scope-separated Parquet generations, with content-addressed raw objects and separate receipts. Commitments, batch caps, rights, scheduling and warehouse implementation await their applicable approvals. [Acquisition and warehouse plan](docs/CBBD_HISTORICAL_AND_INCREMENTAL_PLAN.md)
+
 ## D-03 through D-06 — Open design and release decisions
 
 | ID and status | Required decision, alternatives, and evidence |

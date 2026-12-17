@@ -89,7 +89,7 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 ### Historical acquisition work packages
 
-**Owner review gate.** Historical capture and offline verification for ending years 2017–2025 are complete. Review the corrected foul gate, empty rosters, minutes discrepancies and independent participation, identity and as-of gaps. Retain the frozen coverage denominators and the original audit. Any further collection, independent evidence work, modeling or feature admission requires a separate decision. [Verified historical results](docs/S05R_HISTORICAL_ACQUISITION.md#verified-historical-capture-and-offline-audit) · [Completion record](completed.md#s05r02--independently-verify-the-historical-capture-and-offline-audit)
+**Owner review gate.** Historical capture and offline verification for ending years 2017–2025 are complete. Review the corrected foul gate, empty rosters, minutes discrepancies and independent participation, identity and as-of gaps. Retain the frozen coverage denominators and the original audit. Any further collection, independent evidence work, modeling or feature admission requires a separate decision. [Verified historical results](docs/S05R_HISTORICAL_ACQUISITION.md#verified-historical-capture-and-offline-audit) · [Completion record](completed.md#s05r02--independently-verify-the-historical-capture-and-offline-audit) · [Remaining historical and daily incremental plan](docs/CBBD_HISTORICAL_AND_INCREMENTAL_PLAN.md)
 
 ### S05R.03 — Specify roster-adjusted team ratings
 
@@ -159,7 +159,7 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 **Dependencies.** Accepted S07.P03, reviewed terms and cycle mapping, a signed-off operating manifest, and separate owner activation. Qualifications and any model use remain separately gated.
 
-**Requirements and acceptance.** Review seven days of monitored operation, at least 95% on-time priority dispatch with outages counted, complete slot and attempt accounting, valid hashes and zero partition or credential leaks. [Shadow capture](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
+**Requirements and acceptance.** Review seven days of monitored operation, at least 95% on-time priority dispatch with outages counted, complete slot and attempt accounting, valid hashes and zero partition or credential leaks. [Shadow capture](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance) · [Daily acquisition and warehouse plan](docs/CBBD_HISTORICAL_AND_INCREMENTAL_PLAN.md#automated-daily-incremental-design)
 
 ### S07.02 — Freeze forecasts and handle corrections
 
