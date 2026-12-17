@@ -5,6 +5,7 @@ from datetime import timedelta
 from hashlib import sha256
 import json
 import os
+import runpy
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -165,6 +166,60 @@ class RecoveryTest(unittest.TestCase):
         self.run_confined_entrypoint("recovery")
         with account_session(self.old.ledger, allow_migration=False) as ledger:
             self.assertEqual(ledger.month_counts(self.plan.begin.strftime("%Y-%m"))[1], 17)
+
+    def renewal_approval(self, identity="renewed"):
+        now = self.clock.now
+        return self.approval(self.config, identity, now, now + timedelta(minutes=45), self.plan) | {
+            "execution_code_sha256": code_sha256(ROOT),
+        }
+
+    def test_expired_resolved_plan_runs_nine_requests_without_rebinding(self):
+        self.incident_fixture()
+        self.maintenance()
+        self.clock.advance(3600)
+        self.permit = self.renewal_approval()
+        helper = runpy.run_path(str(ROOT / "docs/operations/prepare_recovery_activation.py"))
+        begin, expires, identity = helper["execution_window"](
+            self.config, self.plan, self.clock(), self.permit["execution_code_sha256"], stage=True)
+        self.assertEqual((begin, expires), (self.clock.now, self.clock.now + timedelta(minutes=45)))
+        self.assertNotEqual(identity, self.plan.authorization)
+        budget = helper["inspect_evidence"](self.config, self.plan, self.old_approval["budget"], begin, expires)
+        self.assertEqual(budget, self.permit["budget"])
+        with account_session(self.old.ledger, allow_migration=False) as ledger:
+            resolutions = ledger.db.execute("SELECT * FROM prospective_recovery_resolutions").fetchall()
+        self.assertEqual(self.run_broker(self.config, self.permit, plan=self.plan)["status"], "canary-complete")
+        self.assertEqual(len(self.calls), 17)
+        self.assertEqual(self.calls[8:].count("/info"), 2)
+        self.run_confined_entrypoint("recovery")
+        with account_session(self.old.ledger, allow_migration=False) as ledger:
+            self.assertEqual(ledger.db.execute("SELECT * FROM prospective_recovery_resolutions").fetchall(), resolutions)
+            self.assertEqual(ledger.db.execute("SELECT * FROM requests WHERE id<=8 ORDER BY id").fetchall(),
+                             self.original_history)
+            with acquisition_store(self.config.state, self.config.manifest) as store:
+                self.assertEqual(store.db.execute("SELECT * FROM quarantine").fetchone(), self.quarantine)
+                self.assertEqual(store.db.execute("SELECT manifest FROM partition_binding").fetchone(),
+                                 (self.config.manifest.sha256,))
+                self.assertEqual(store.receipt(10)["execution_code_sha256"], self.permit["execution_code_sha256"])
+        later = self.renewal_approval("another-window")
+        with self.assertRaisesRegex(Rejected, "already issued"):
+            self.run_broker(self.config, later, plan=self.plan)
+        self.assertEqual(len(self.calls), 17)
+
+    def test_renewal_requires_expiry_and_preserves_the_retry_ceiling(self):
+        self.incident_fixture()
+        self.maintenance()
+        with self.assertRaisesRegex(Rejected, "must follow expiry"):
+            self.run_broker(self.config, self.renewal_approval(), plan=self.plan)
+        with self.assertRaisesRegex(Rejected, "original quota month"):
+            self.plan.check_renewal_window(self.config, self.plan.begin + timedelta(days=31),
+                                          self.plan.expires + timedelta(days=31))
+        self.clock.advance(3600)
+        approval = self.renewal_approval()
+        self.failures["/plays/game/456"] = 1
+        self.assertEqual(self.run_broker(self.config, approval, plan=self.plan)["status"], "canary-incomplete")
+        self.clock.advance(75)
+        completed = self.run_broker(self.config, approval, plan=self.plan)
+        self.assertEqual((completed["status"], completed["issued_attempts"]), ("canary-complete", 18))
 
     def test_resolution_and_restart_preserve_evidence_and_use_fresh_probes(self):
         self.incident_fixture()

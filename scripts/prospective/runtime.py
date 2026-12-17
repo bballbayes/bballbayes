@@ -1,12 +1,12 @@
 """Single-tick and finite manual-canary orchestration for the production broker."""
 
 from scripts.prospective.configuration import check_canary
-from scripts.prospective.contracts import INFO, Rejected, Request, parse_stamp
+from scripts.prospective.contracts import INFO, Rejected, parse_stamp
 from scripts.prospective.dispatcher import Dispatcher
 from scripts.prospective.monitoring import last_health, report
 from scripts.s05r_preflight import PROJECT_ATTEMPT_LIMIT
-from scripts.prospective.queue import RUN_ATTEMPTS, RUN_SECONDS, manual_canary_slot
-from scripts.prospective.recovery import QUARANTINED_LEG, check_resolution, require_source
+from scripts.prospective.queue import RUN_ATTEMPTS, RUN_SECONDS
+from scripts.prospective.recovery import check_renewal_history, check_resolution, recovery_slots, require_source
 
 
 def run_work(ledger, store, config, authorization, transport, clock, wait, *, recovery=None):
@@ -19,6 +19,9 @@ def run_work(ledger, store, config, authorization, transport, clock, wait, *, re
             raise Rejected("Recovery requires an owner-pinned evidence plan.")
         recovery.check_activation(approved, config)
         check_resolution(ledger, config, recovery)
+        if approved.execution_code_sha256 is not None:
+            ledger.guard(clock().now)
+            check_renewal_history(ledger, config, recovery, approved)
 
     def current_permit():
         present = authorization()
@@ -26,7 +29,8 @@ def run_work(ledger, store, config, authorization, transport, clock, wait, *, re
             raise Rejected("Owner activation changed during the bounded run.")
         return present.permit
 
-    dispatcher = Dispatcher(ledger, store, transport, clock, current_permit, approved.budget)
+    dispatcher = Dispatcher(ledger, store, transport, clock, current_permit, approved.budget,
+                            execution_code_sha256=approved.execution_code_sha256)
     if not clock().trusted:
         raise Rejected("A verified host clock is required for dispatch.")
     previous = last_health(store.root)
@@ -43,7 +47,7 @@ def run_work(ledger, store, config, authorization, transport, clock, wait, *, re
         deadline = min(deadline, reading.elapsed + (
             approved.permit.expires - reading.now - reading.uncertainty).total_seconds())
         if approved.mode == "recovery":
-            require_source(ledger, store, config, recovery, reading.now)
+            require_source(ledger, store, config, recovery, reading.now, execution_expires=approved.permit.expires)
         status = canary(dispatcher, config, approved, clock, wait, deadline)
     else:
         status = shadow_tick(dispatcher, config, approved, clock, wait, deadline)
@@ -111,14 +115,10 @@ def shadow(dispatcher, config, approved, clock, wait, deadline, remaining):
 
 def canary(dispatcher, config, approved, clock, wait, deadline):
     """Only the frozen, ordered explicit legs, with no scheduling or expansion."""
-    legs = tuple(enumerate((Request(INFO), *config.requests, Request(INFO))))
-    if approved.mode == "recovery":
-        legs = (legs[0], *legs[QUARANTINED_LEG + 1:])
-    for position, (index, request) in enumerate(legs):
-        is_probe = request.route == INFO
+    legs = recovery_slots(config, approved)
+    for position, (index, slot) in enumerate(legs):
+        is_probe = slot.request.route == INFO
         completed = "verified" if is_probe else "captured"
-        slot = manual_canary_slot(request, config.pin, approved.identity, approved.begin,
-                                  approved.permit.expires, index, mode=approved.mode)
         disposition = dispatcher.queue.disposition(slot.id)
         if disposition != completed:
             if disposition is not None or dispatcher.ledger.incident() or clock().elapsed >= deadline - 2:
@@ -133,7 +133,7 @@ def canary(dispatcher, config, approved, clock, wait, deadline):
                     or (not is_probe and not reserve_capacity(dispatcher.ledger, approved.budget, reading.now))):
                 return "budget-paused"
             reservation = dispatcher.ledger.reserve(approved.budget, reading.now, 1, int(not is_probe),
-                                                    config.manifest.sha256)
+                                                    config.manifest.sha256, execution_code_sha256=approved.execution_code_sha256)
             try:
                 if not send_with_pacing(dispatcher, reservation, slot, wait, deadline):
                     return "canary-waiting"

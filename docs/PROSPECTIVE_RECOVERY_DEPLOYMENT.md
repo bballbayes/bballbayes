@@ -288,20 +288,79 @@ Expect `Recovery manifest and incident resolution recorded.` This command advanc
 
 The owner reported that Gate 2 recorded the manifest succession and incident resolution. Confirm independent acceptance of that record and keep all other CBBD and CFBD clients paused. Use the same Gate 1 terminal and private backup. The [Gate 3 helper](operations/prepare_recovery_activation.py) verifies the installed fingerprint, private plan and immutable resolution, successor binding, original lock, dispatcher fence, window, source evidence, storage headroom and the nine-plus-one attempt allowance. It derives conservative bounds from the archived original approval and original reservation records, taking the highest recorded value for each bound. The owner must confirm those bounds still cover outstanding commitments and unrecorded attempts.
 
-### Read-only preflight
+### Renew the expired execution window
+
+The completed Gate 2 resolution continues to pin the original plan and successor manifest. The renewal runtime verifies that exact record, its source receipts and the existing fence. A root-owned execution approval pins the reviewed renewal software separately. New receipts and ledger reservations record the execution software fingerprint alongside the existing manifest lineage.
+
+Renewal is available after the original execution window expires, within the original UTC quota month and reset guard, while all nine nominal requests remain. Once any recovery attempt is issued, only that exact execution approval can resume within its own window. A later window would require review of the remaining work and attempts.
+
+From the Gate 1 terminal, set `renewal_revision` to the full reviewed local commit. Extract the exact code offline and derive the new fingerprint. This block makes a private local archive.
 
 ```bash
-read -r -p 'Full SHA of the reviewed Gate 3 procedure commit: ' gate3_revision
-test "$(git rev-parse --verify "$gate3_revision^{commit}")" = "$gate3_revision"
+set -euo pipefail
+git cat-file -e "$renewal_revision^{commit}"
+umask 077
+renewal_archive=$(mktemp --suffix=.tar)
+git archive "$renewal_revision" scripts/prospective scripts/cbbd_cache.py \
+    scripts/cbbd_normalization.py scripts/check_cbbd_coverage.py scripts/s05r_preflight.py \
+    tools/prospective_worker.py tools/prospective_canary_plan.py deploy/prospective > "$renewal_archive"
+renewal_preview=$(mktemp -d)
+tar -xf "$renewal_archive" -C "$renewal_preview"
+renewal_code=$(fp "$renewal_preview")
+```
+
+After separate deployment approval, stage and exchange only the reviewed application tree. Keep the socket disabled and inactive. The staged directory becomes the rollback application after the atomic exchange. Keep its path private.
+
+```bash
+quiet
+test "$(fp "$opt/app")" = "$new"
+renewal_stage=$(sudo mktemp -d "$opt/app.before-renewal.XXXXXX")
+sudo tar --no-same-owner -xf "$renewal_archive" -C "$renewal_stage"
+sudo chmod 0755 "$renewal_stage"
+sudo chmod -R a+rX,go-w "$renewal_stage"
+test "$(fp "$renewal_stage")" = "$renewal_code"
+quiet
+```
+
+```bash
+sudo /usr/bin/python3 -IB - "$opt/app" "$renewal_stage" "$lock" "$inode" "$etc" <<'PYTHON'
+import ctypes
+import fcntl
+import os
+from pathlib import Path
+import sys
+
+live, staged, lock_path, inode, controls = sys.argv[1:]
+with os.fdopen(os.open(lock_path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    info = os.fstat(lock.fileno())
+    assert f"{info.st_dev}:{info.st_ino}" == inode
+    assert not os.path.lexists(Path(controls) / "approval.json")
+    assert not os.path.lexists("/run/bballbayes-prospective.sock")
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renameat2(-100, os.fsencode(live), -100, os.fsencode(staged), 2) != 0:
+        raise OSError(ctypes.get_errno(), "Application exchange failed")
+    directory = os.open(Path(live).parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+PYTHON
+test "$(fp "$opt/app")" = "$renewal_code"
+test "$(fp "$renewal_stage")" = "$new"
+quiet
+```
+
+Run the read-only preflight with the fingerprint derived from the reviewed archive. It verifies the installed configuration, exact resolution, bound successor, fence, quota commitments and eight original attempts. On explicit live approval, staging repeats the checks and computes the actual UTC start, 45-minute expiry, unique execution identifier and software and plan pins. Stop if the window cannot fit the original quota month.
+
+```bash
 gate3() (
     set -euo pipefail
-    git show "$gate3_revision:docs/operations/prepare_recovery_activation.py" |
-        sudo /usr/bin/python3 -IB - "$1" "$backup" "$inode"
+    git show "$renewal_revision:docs/operations/prepare_recovery_activation.py" |
+        sudo /usr/bin/python3 -IB - "$1" "$backup" "$inode" "$renewal_code"
 )
 quiet && gate3 check
 ```
-
-Expect `Gate 3 read-only preflight passed`. Check its reported UTC window. A future window requires waiting until it opens. If it has expired, stop with the recorded resolution intact. The resolution is tied to this exact plan digest, and a new candidate alone cannot authorize recovery. A replacement needs separate review. Stop on any failed check.
 
 ### Prepare normal and failure shutdown
 

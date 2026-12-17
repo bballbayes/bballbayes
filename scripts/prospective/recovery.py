@@ -71,10 +71,48 @@ class RecoveryPlan:
 
     def check_activation(self, approved, config):
         if (approved.recovery_sha256 != self.pin or self.successor_config != config.pin
-                or (approved.identity, approved.begin, approved.permit.expires)
-                != (self.authorization, self.begin, self.expires)
                 or approved.budget.job_limit != MAX_CANARY_ATTEMPTS):
             raise Rejected("Recovery activation disagrees with the reviewed plan.")
+        if approved.execution_code_sha256 is None:
+            if (approved.identity, approved.begin, approved.permit.expires) != (
+                    self.authorization, self.begin, self.expires):
+                raise Rejected("Recovery activation disagrees with the reviewed plan.")
+            return
+        self.check_renewal_window(config, approved.begin, approved.permit.expires)
+        if approved.identity in (self.original_authorization, self.authorization):
+            raise Rejected("Renewal requires a new authorization identity.")
+
+    def check_renewal_window(self, config, begin, expires):
+        month = self.begin.strftime("%Y-%m")
+        if (not self.expires <= begin < expires <= config.manifest.stop
+                or expires - begin > MAX_CANARY_DURATION
+                or any(value.strftime("%Y-%m") != month for value in (begin, expires))
+                or expires >= next_reset(begin) - RESET_GUARD):
+            raise Rejected("Renewal must follow expiry and fit the original quota month.")
+
+
+def recovery_slots(config, approved):
+    legs = tuple(enumerate((Request(INFO), *config.requests, Request(INFO))))
+    if approved.mode == "recovery":
+        legs = (legs[0], *legs[QUARANTINED_LEG + 1:])
+    return tuple((index, manual_canary_slot(request, config.pin, approved.identity, approved.begin,
+                  approved.permit.expires, index, mode=approved.mode)) for index, request in legs)
+
+
+def check_renewal_history(ledger, config, plan, approved):
+    slots = {slot.id for _, slot in recovery_slots(config, approved)}
+    month = approved.budget.month
+    rows = ledger.db.execute(
+        "SELECT r.id,r.started_at_utc,a.slot,p.evidence FROM requests r LEFT JOIN prospective_attempts a "
+        "ON a.request_id=r.id LEFT JOIN prospective_reservations p ON p.id=a.reservation_id "
+        "WHERE r.quota_month=? AND r.work_package=?", (month, PACKAGE),
+    ).fetchall()
+    if (not set(plan.attempts) <= {row[0] for row in rows} or any(
+            slot not in slots or not approved.begin <= parse_stamp(started) < approved.permit.expires
+            or decode_json(evidence).get("execution_code_sha256") != approved.execution_code_sha256
+            for attempt, started, slot, evidence in rows if attempt not in plan.attempts)):
+        raise Rejected("Renewal cannot replace a recovery window that already issued attempts.")
+
 
 
 def original_slots(config, plan):
@@ -85,8 +123,9 @@ def original_slots(config, plan):
     )
 
 
-def require_source(ledger, store, config, plan, now):
-    if config.pin != plan.successor_config or len(config.requests) != 13 or not plan.validated_at <= now < plan.expires:
+def require_source(ledger, store, config, plan, now, *, execution_expires=None):
+    expires = plan.expires if execution_expires is None else execution_expires
+    if config.pin != plan.successor_config or len(config.requests) != 13 or not plan.validated_at <= now < expires:
         raise Rejected("Recovery evidence is outside the reviewed configuration or window.")
     row = store.db.execute("SELECT document FROM manifest_history WHERE manifest=?", (plan.predecessor,)).fetchone()
     if row is None:

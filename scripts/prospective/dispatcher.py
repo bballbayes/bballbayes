@@ -82,7 +82,7 @@ class StorageFailure(RuntimeError):
 
 
 class Dispatcher:
-    def __init__(self, ledger, store, fixture_transport, clock, permit, budget, *, hook=no_hook):
+    def __init__(self, ledger, store, fixture_transport, clock, permit, budget, *, hook=no_hook, execution_code_sha256=None):
         self.ledger = ledger
         self.store = store
         self.queue = store.queue
@@ -91,6 +91,7 @@ class Dispatcher:
         self.budget = budget
         self.transport = fixture_transport
         self.hook = hook
+        self.execution_code_sha256 = execution_code_sha256
         self.last_start = None
 
     def check(self):
@@ -282,6 +283,8 @@ class Dispatcher:
             "receipt_uncertainty_ms": None if finished.uncertainty is None else
             round(finished.uncertainty.total_seconds() * 1000),
         }
+        if self.execution_code_sha256 is not None:
+            receipt["execution_code_sha256"] = self.execution_code_sha256
         try:
             rows, saturated = bound.validate(body, self.store.game)
         except ScopedSchemaViolation:

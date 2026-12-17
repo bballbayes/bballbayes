@@ -78,9 +78,6 @@ def broker(stream, config_path):
         raise Rejected("Operation is outside the authenticated peer role.")
     if not (set(config.manifest.routes) - {"/info"}) <= schemas.CHECKS.keys():
         raise Rejected("A reviewed endpoint validation profile is required.")
-    if config.manifest.code_sha256 != code_sha256(ROOT):
-        raise Rejected("Installed software differs from the pinned manifest.")
-
     def authorization():
         reading = host_clock()
         if not reading.trusted:
@@ -88,6 +85,9 @@ def broker(stream, config_path):
         return Authorization.read(read_control(config.approval), config, mode, reading.now)
 
     activation = authorization()
+    expected_code = activation.execution_code_sha256 or config.manifest.code_sha256
+    if expected_code != code_sha256(ROOT):
+        raise Rejected("Installed software differs from the approved fingerprint.")
     recovery = RecoveryPlan.read(read_control(RECOVERY)) if mode == "recovery" else None
     credential_dir = Path(os.environ.get("CREDENTIALS_DIRECTORY", ""))
     if not credential_dir.is_absolute() or not credential_dir.is_dir():
@@ -107,7 +107,8 @@ def broker(stream, config_path):
     trusted_files.extend((Path(config_path), config.approval))
     kernel_filesystem((credential_dir, Path("/usr/lib")), (config.ledger, config.state), trusted_files)
     with account_session(config.ledger, allow_migration=False) as ledger:
-        with acquisition_store(config.state, config.manifest) as store:
+        with acquisition_store(config.state, config.manifest,
+                               require_binding=activation.execution_code_sha256 is not None) as store:
             health = run_work(ledger, store, config, authorization, transport, host_clock, time.sleep,
                               recovery=recovery)
     print(canonical_json(health), flush=True)

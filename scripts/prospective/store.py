@@ -1,6 +1,6 @@
 """Immutable staged objects, capture receipts and restart-safe evidence indexing."""
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from hashlib import sha256
@@ -101,7 +101,14 @@ def bind_manifest(store, transition, ledger, *, expected_incident=None):
 
 
 @contextmanager
-def acquisition_store(root, manifest, *, transition=None, ledger=None):
+def acquisition_store(root, manifest, *, transition=None, ledger=None, require_binding=False):
+    if require_binding:
+        path = root / "observations.sqlite3"
+        require_private(path, stat.S_IFREG)
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            binding = db.execute("SELECT manifest FROM partition_binding WHERE partition=?", (PARTITION,)).fetchone()
+            if binding != (manifest.sha256,) or not CaptureStore(root, db, manifest).known_manifest(manifest.sha256):
+                raise Rejected("Renewal requires the existing resolved successor binding.")
     root = private_root(root)
     stage = root / "stage"
     private_directory(stage)

@@ -159,10 +159,13 @@ class Authorization:
     permit: Permit
     budget: Budget
     recovery_sha256: str | None = None
+    execution_code_sha256: str | None = None
 
     @classmethod
     def read(cls, doc, config, mode, now):
         fields_for_mode = ("recovery_sha256",) if mode == "recovery" else ()
+        if mode == "recovery" and isinstance(doc, dict) and "execution_code_sha256" in doc:
+            fields_for_mode += ("execution_code_sha256",)
         exact_fields(doc, ("authorization", "mode", "not_before", "expires", "configuration_sha256",
                            "enabled", "workspace_bytes", "budget", *fields_for_mode))
         begin, expiry = parse_stamp(doc["not_before"]), parse_stamp(doc["expires"])
@@ -181,7 +184,11 @@ class Authorization:
                                    or not isinstance(recovery_sha256, str)
                                    or not re.fullmatch(r"[0-9a-f]{64}", recovery_sha256)):
             raise Rejected("Recovery requires a specific evidence pin and cumulative attempt ceiling.")
-        return cls(doc["authorization"], mode, begin, permit, budget, recovery_sha256)
+        execution_code = doc.get("execution_code_sha256")
+        if "execution_code_sha256" in fields_for_mode and (
+                not isinstance(execution_code, str) or not re.fullmatch(r"[0-9a-f]{64}", execution_code)):
+            raise Rejected("Renewal requires a specific execution software fingerprint.")
+        return cls(doc["authorization"], mode, begin, permit, budget, recovery_sha256, execution_code)
 
 
 def check_canary(config, begin, expiry, permit, budget):

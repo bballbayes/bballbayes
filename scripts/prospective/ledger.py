@@ -186,11 +186,13 @@ class Ledger:
             "metered_reserved": reserved_metered, "shared_remaining_bound": remaining_bound,
         }
 
-    def reserve(self, budget, now, attempts, metered, manifest):
+    def reserve(self, budget, now, attempts, metered, manifest, *, execution_code_sha256=None):
         if not integer(attempts) or not integer(metered, 0) or metered > attempts:
             raise Rejected("Invalid reservation sizes.")
         evidence = self.check_budget(budget, now, attempts, metered)
         evidence.update(attempts_granted=attempts, metered_granted=metered)
+        if execution_code_sha256 is not None:
+            evidence["execution_code_sha256"] = execution_code_sha256
         with self.db:
             return self.db.execute(
                 "INSERT INTO prospective_reservations(month,manifest,remaining,metered,evidence) VALUES (?,?,?,?,?)",

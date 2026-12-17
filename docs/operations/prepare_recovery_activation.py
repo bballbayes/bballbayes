@@ -1,6 +1,7 @@
 """Owner-only Gate 3 verification and live approval preparation."""
 
 from contextlib import ExitStack, closing
+from datetime import timedelta
 import fcntl
 import json
 import os
@@ -11,6 +12,7 @@ import stat
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile
+from uuid import uuid4
 
 APP = Path("/opt/bballbayes/app")
 ETC = Path("/etc/bballbayes-prospective")
@@ -87,7 +89,7 @@ def budget_from_evidence(ledger, plan, archived, now):
             **{field: getattr(budget, field) for field in BOUND_FIELDS}}
 
 
-def inspect_evidence(config, plan, archived, now):
+def inspect_evidence(config, plan, archived, now, expires):
     from scripts.prospective.configuration import MAX_CANARY_BYTES
     from scripts.prospective.contracts import PARTITION
     from scripts.prospective.dispatcher import storage_room
@@ -117,12 +119,12 @@ def inspect_evidence(config, plan, archived, now):
             "SELECT previous FROM manifest_history WHERE manifest=?", (config.manifest.sha256,)
         ).fetchall() == [(plan.predecessor,)], "Successor manifest history did not verify.")
         check(store.verify(ledger) == 5, "The original capture evidence did not verify.")
-        require_source(ledger, store, config, plan, now)
+        require_source(ledger, store, config, plan, now, execution_expires=expires)
         check(storage_room(config.state, MAX_CANARY_BYTES), "The workspace lacks required storage headroom.")
         return budget
 
 
-def as_dispatcher(role, config, plan, archived, now):
+def as_dispatcher(role, config, plan, archived, now, expires):
     from scripts.prospective.isolation import kernel_filesystem
 
     read_fd, write_fd = os.pipe()
@@ -134,7 +136,7 @@ def as_dispatcher(role, config, plan, archived, now):
             os.setgid(role.pw_gid)
             os.setuid(role.pw_uid)
             kernel_filesystem((Path("/usr/lib"), config.ledger, config.state), ())
-            budget = inspect_evidence(config, plan, archived, now)
+            budget = inspect_evidence(config, plan, archived, now, expires)
             with os.fdopen(write_fd, "w", encoding="utf-8") as stream:
                 json.dump(budget, stream)
         except Exception as error:
@@ -165,16 +167,24 @@ def publish_approval(path, document, gid):
         os.close(fd)
 
 
-def verify_window(config, plan, reading, *, stage):
-    check(reading.trusted and plan.validated_at <= reading.now < plan.expires
-          and config.manifest.start <= plan.begin < plan.expires <= config.manifest.stop,
-          "Recovery window expired or invalid. Retain the recorded resolution and stop for review.")
+def execution_window(config, plan, reading, installed, *, stage):
+    check(reading.trusted and reading.now >= plan.validated_at, "Trusted UTC time is required.")
+    if reading.now >= plan.expires:
+        check(installed != config.manifest.code_sha256, "Install the reviewed renewal runtime before renewal.")
+        expires = reading.now + timedelta(minutes=45)
+        plan.check_renewal_window(config, reading.now, expires)
+        return reading.now, expires, f"renewal-{uuid4().hex}"
+    check(installed == config.manifest.code_sha256, "The original window must expire before renewal.")
+    check(config.manifest.start <= plan.begin < plan.expires <= config.manifest.stop,
+          "The proposed execution window is outside the manifest.")
     check(not stage or reading.now >= plan.begin, "The approved UTC window has not opened.")
+    return plan.begin, plan.expires, plan.authorization
 
 
 def main():
-    mode, backup_path, inode = sys.argv[1:]
-    check(mode in {"check", "stage"}, "Choose check or stage.")
+    mode, backup_path, inode, *reviewed = sys.argv[1:]
+    check(mode in {"check", "stage"} and len(reviewed) <= 1, "Choose check or stage and an optional reviewed pin.")
+    expected = reviewed[0] if reviewed else EXPECTED_CODE
     backup = Path(backup_path)
     check(backup.parent == DATA / "cutover-backup" and backup.resolve() == backup and backup.is_dir()
           and backup.stat().st_uid == 0 and not backup.stat().st_mode & 0o077, "Use the original private backup.")
@@ -183,7 +193,7 @@ def main():
         ["/usr/bin/python3", "-IB", str(APP / "tools/prospective_worker.py"), "fingerprint"],
         text=True, user=role.pw_uid, group=role.pw_gid, extra_groups=[],
     ).strip()
-    check(installed == EXPECTED_CODE, "Installed recovery software fingerprint changed.")
+    check(installed == expected, "Installed recovery software fingerprint changed.")
     sys.path.insert(0, str(APP))
     from scripts.prospective import schemas  # Preload pinned validation before child Landlock.
     from scripts.prospective.clock import host_clock
@@ -207,23 +217,27 @@ def main():
               "Installed configuration and resolved plan do not match the private pins.")
         check(not os.path.lexists(config.approval) and not os.path.lexists("/run/bballbayes-prospective.sock"),
               "Live approval or socket already exists.")
-        verify_window(config, plan, reading := host_clock(), stage=mode == "stage")
-        budget = as_dispatcher(role, config, plan, original_budget(read_control, plan, backup), reading.now)
-        verify_window(config, plan, reading := host_clock(), stage=mode == "stage")
+        reading = host_clock()
+        _, expires, _ = execution_window(config, plan, reading, installed, stage=mode == "stage")
+        budget = as_dispatcher(role, config, plan, original_budget(read_control, plan, backup), reading.now, expires)
+        reading = host_clock()
+        begin, end, identity = execution_window(config, plan, reading, installed, stage=mode == "stage")
         document = {
-            "authorization": plan.authorization, "mode": "recovery", "not_before": stamp(plan.begin),
-            "expires": stamp(plan.expires), "configuration_sha256": config.pin, "recovery_sha256": plan.pin,
+            "authorization": identity, "mode": "recovery", "not_before": stamp(begin),
+            "expires": stamp(end), "configuration_sha256": config.pin, "recovery_sha256": plan.pin,
             "enabled": True, "workspace_bytes": MAX_CANARY_BYTES, "budget": budget,
         }
-        approval = Authorization.read(document, config, "recovery", max(plan.begin, reading.now))
+        if installed != config.manifest.code_sha256:
+            document["execution_code_sha256"] = installed
+        approval = Authorization.read(document, config, "recovery", max(begin, reading.now))
         plan.check_activation(approval, config)
         if mode == "stage":
             publish_approval(config.approval, document, role.pw_gid)
             print("Gate 3 live approval staged. Socket remains inactive.")
         else:
-            phase = "upcoming" if reading.now < plan.begin else "open"
-            print(f"Gate 3 read-only preflight passed. UTC window {phase}: {stamp(plan.begin)} to {stamp(plan.expires)}.")
-            remaining = int((plan.expires - max(plan.begin, reading.now)).total_seconds())
+            phase = "upcoming" if reading.now < begin else "available"
+            print(f"Gate 3 read-only preflight passed. UTC window {phase}: {stamp(begin)} to {stamp(end)}.")
+            remaining = int((end - max(begin, reading.now)).total_seconds())
             print(f"Proposed window remaining or upcoming: {remaining} seconds.")
             print(f"Budget verified: {NOMINAL} nominal, {MAX_NEW} maximum new, {budget['job_limit']} cumulative, "
                   "512 MiB workspace. Fresh shared balance awaits the authorized opening probe.")
