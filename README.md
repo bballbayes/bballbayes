@@ -555,3 +555,10 @@ After capture, audit offline with a new private report name.
     env -u CBBD_API_KEY python3 tools/check.py
 
 [Historical research scope, qualification and owner review](docs/S05R_HISTORICAL_ACQUISITION.md)
+
+## S07.P04 bounded historical acquisition
+
+Run the isolated offline checks with
+`env -u CBBD_API_KEY python3 -m unittest discover -s tests -p test_historical_acquisition.py -v`
+and the full suite with `env -u CBBD_API_KEY python3 tools/check.py`.
+The [batch runbook](docs/CBBD_HISTORICAL_BATCH_EXECUTION.md) gives the private preparation command, scope, approval inputs, progress report and DuckDB/Parquet export.

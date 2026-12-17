@@ -155,6 +155,12 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
+### S07.P04 — Historical live acceptance and expansion
+
+**Dependencies.** Independently reviewed first-batch checkpoint, owner deployment and one bounded acquisition approval. The approved offline runner scope is recorded in [completed work](completed.md#s07p04--offline-bounded-historical-engine).
+
+**Acceptance checks.** Reconcile the completed batch against the shared ledger and provider balance. Verify projected and observed coverage, scope, receipts, warehouse publication and restore. Size later endpoint families from the measured run and plan their positive selectors, sample gates and bulk or fallback routes.
+
 ### S07.P04 — Persistent 2027 shadow capture
 
 **Dependencies.** Accepted S07.P03, reviewed terms and cycle mapping, a signed-off operating manifest, and separate owner activation. Qualifications and any model use remain separately gated.

@@ -28,6 +28,10 @@ class TransportRejected(Rejected):
     """Transport rejected before raw promotion. Details stay credential free."""
 
 
+class ResponseTooLarge(TransportRejected):
+    pass
+
+
 def credential(directory):
     """Read only the systemd credential, after the broker has checked its permit."""
     root = Path(directory)
@@ -68,11 +72,11 @@ def classify_429(body):
     return QUOTA_ERRORS.get(decoded.strip().lower()) if isinstance(decoded, str) else None
 
 
-def check_target(target):
+def check_target(target, extra_routes=()):
     if not isinstance(target, str) or not TARGET.fullmatch(target):
         raise TransportRejected("Invalid provider request target.")
     path, _, query = target.partition("?")
-    if path in ROUTES and path not in GAME_ROUTES:
+    if (path in ROUTES or path in extra_routes) and path not in GAME_ROUTES:
         if path != "/info" or not query:
             return
     prefix, _, identifier = path.rpartition("/")
@@ -99,10 +103,11 @@ def alarm_deadline(seconds):
 
 
 class HttpsTransport:
-    def __init__(self, load_credential, *, factory=HTTPSConnection, monotonic=time.monotonic):
+    def __init__(self, load_credential, *, factory=HTTPSConnection, monotonic=time.monotonic, extra_routes=()):
         self.load_credential = load_credential
         self.factory = factory
         self.monotonic = monotonic
+        self.extra_routes = extra_routes
         self.tls = ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt")
 
     def remaining(self, deadline):
@@ -112,7 +117,7 @@ class HttpsTransport:
         return remaining
 
     def __call__(self, target, deadline):
-        check_target(target)
+        check_target(target, self.extra_routes)
         self.remaining(deadline)
         key = self.load_credential()
         connection = self.factory(API_HOST, port=443, context=self.tls, timeout=self.remaining(deadline))
@@ -155,7 +160,7 @@ class HttpsTransport:
             raise TransportRejected("Invalid provider response length.")
         expected = int(length) if length is not None else None
         if expected is not None and expected > MAX_BYTES:
-            raise TransportRejected("Provider response is too large.")
+            raise ResponseTooLarge("Provider response is too large.")
         chunks = []
         size = 0
         while True:
@@ -166,7 +171,7 @@ class HttpsTransport:
                 break
             size += len(chunk)
             if size > MAX_BYTES:
-                raise TransportRejected("Provider response is too large.")
+                raise ResponseTooLarge("Provider response is too large.")
             chunks.append(chunk)
         if key.encode("ascii") in b"".join(chunks):
             raise TransportRejected("Provider response includes credential material.")

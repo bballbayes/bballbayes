@@ -105,7 +105,8 @@ def check_renewal_history(ledger, config, plan, approved):
     rows = ledger.db.execute(
         "SELECT r.id,r.started_at_utc,a.slot,p.evidence FROM requests r LEFT JOIN prospective_attempts a "
         "ON a.request_id=r.id LEFT JOIN prospective_reservations p ON p.id=a.reservation_id "
-        "WHERE r.quota_month=? AND r.work_package=?", (month, PACKAGE),
+        "WHERE r.quota_month=? AND r.work_package=? AND json_extract(p.evidence,'$.historical_batch') IS NULL",
+        (month, PACKAGE),
     ).fetchall()
     if (not set(plan.attempts) <= {row[0] for row in rows} or any(
             slot not in slots or not approved.begin <= parse_stamp(started) < approved.permit.expires

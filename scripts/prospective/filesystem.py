@@ -9,12 +9,15 @@ from scripts.cbbd_cache import require_private
 from scripts.prospective.contracts import MAX_BYTES, Rejected
 
 
-def private_root(path):
+def private_root(path, *, create=True):
     root = Path(path).absolute()
     markers = [parent / ".git" for parent in (root, *root.parents)]
     if root != root.resolve() or any(marker.is_file() or (marker / "HEAD").is_file() for marker in markers):
         raise Rejected("Acquisition state requires a private, non-symlink directory outside Git.")
-    private_directory(root)
+    if create:
+        private_directory(root)
+    else:
+        require_private(root, stat.S_IFDIR)
     return root
 
 

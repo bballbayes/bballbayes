@@ -1,0 +1,198 @@
+"""Frozen season-positive historical queries and the first bounded batch."""
+
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, time, timedelta
+import re
+from urllib.parse import urlencode
+
+from scripts.prospective.contracts import Rejected, ScopeViolation, UTC, digest, integer, parse_stamp, stamp
+from scripts.prospective.configuration import exact_fields
+from scripts.prospective.contracts import CLASS_ROUTES, RATINGS, ROSTER, WINDOW_CAPS
+from scripts.prospective.schemas import check_rows
+
+YEARS = range(2017, 2026)
+PARTITION = "historical-2017-2025"
+DIRECTORY = "/teams/directory"
+WINDOW_ROUTES = {"/games/teams", "/games/players"}
+ROUTES = (*sorted(WINDOW_ROUTES), ROSTER, DIRECTORY, RATINGS, *CLASS_ROUTES)
+EXTRA_ROUTES = (DIRECTORY,)
+MAX_DEPTH = 8
+MAX_ATTEMPTS = 2000
+WORKSPACE_BYTES = 6 * 1024**3
+CURRENT_FLOOR = 7_224
+HEX = re.compile(r"[0-9a-f]{64}")
+FIRST_BATCH = "historical-core-bulk-v1"
+TICK = timedelta(milliseconds=1)
+EXTENT = timedelta(days=31)
+
+
+@dataclass(frozen=True)
+class Query:
+    route: str
+    season: int
+    start: str = ""
+    stop: str = ""
+
+    def __post_init__(self):
+        if self.route not in ROUTES or type(self.season) is not int or self.season not in YEARS:
+            raise ScopeViolation("Historical routes require an explicit development season.")
+        lower = datetime(self.season - 1, 7, 1, tzinfo=UTC)
+        upper = datetime(self.season, 7, 1, tzinfo=UTC)
+        if self.route in WINDOW_ROUTES:
+            start, stop = parse_stamp(self.start), parse_stamp(self.stop)
+            if (not lower <= start < stop <= upper or stop - start > EXTENT
+                    or start.microsecond % 1000 or stop.microsecond % 1000):
+                raise ScopeViolation("Historical time window escapes the reviewed season or span.")
+        elif self.route == RATINGS:
+            when = date.fromisoformat(self.start)
+            if self.stop or self.start != when.isoformat() or not lower.date() <= when < upper.date():
+                raise ScopeViolation("Ratings date escapes the reviewed historical season.")
+        elif self.start or self.stop:
+            raise ScopeViolation("Season-wide operations accept no date parameters.")
+
+    @property
+    def params(self):
+        if self.route in CLASS_ROUTES:
+            return {"year": self.season}
+        params = {"season": self.season}
+        if self.route == RATINGS:
+            params["date"] = self.start
+        elif self.route in WINDOW_ROUTES:
+            params.update(startDateRange=parse_stamp(self.start).isoformat(timespec="milliseconds"),
+                          endDateRange=(parse_stamp(self.stop) - TICK).isoformat(timespec="milliseconds"))
+        return params
+
+    @property
+    def target(self):
+        return f"{self.route}?{urlencode(sorted(self.params.items()))}"
+
+    @property
+    def request(self):
+        return self
+
+    def split(self):
+        if self.route not in WINDOW_ROUTES:
+            raise Rejected("The route has no reviewed safe subdivision.")
+        start, stop = parse_stamp(self.start), parse_stamp(self.stop)
+        cut = start + ((stop-start)//TICK//2) * TICK
+        if cut <= start:
+            raise Rejected("The smallest reviewed window is still saturated.")
+        return (Query(self.route, self.season, self.start, stamp(cut)),
+                Query(self.route, self.season, stamp(cut), self.stop))
+
+
+@dataclass(frozen=True)
+class AccountQuery:
+    route: str = "/info"
+    target: str = "/info"
+
+    @property
+    def params(self):
+        return {}
+
+    @property
+    def request(self):
+        return self
+
+
+def day_window(route, season, day):
+    start = datetime.combine(date.fromisoformat(day), time.min, UTC)
+    return Query(route, season, stamp(start), stamp(start + timedelta(days=1)))
+
+
+def read_plan(document):
+    exact_fields(document, ("batch", "partition", "scope_sha256", "contract_sha256", "queries", "sentinels"))
+    if (document["batch"] != FIRST_BATCH or document["partition"] != PARTITION
+            or not all(isinstance(document[k], str) and HEX.fullmatch(document[k])
+                       for k in ("scope_sha256", "contract_sha256"))
+            or not isinstance(document["queries"], list) or not isinstance(document["sentinels"], list)):
+        raise Rejected("A frozen historical batch and private source pins are required.")
+    queries = tuple(Query(**exact_fields(row, ("route", "season", "start", "stop"))) for row in document["queries"])
+    sentinels = tuple(document["sentinels"])
+    eras = lambda q: (q.route, (q.season >= 2022) - (q.season <= 2019))
+    expected = dict.fromkeys(eras(query) for query in queries)
+    for index, query in enumerate(queries):
+        key = eras(query)
+        if expected[key] is None:
+            expected[key] = index
+    if (not queries or len(queries) + 2 > MAX_ATTEMPTS or len(set(queries)) != len(queries)
+            or not all(type(value) is int for value in sentinels)
+            or sentinels != tuple(sorted(expected.values()))):
+        raise Rejected("The batch requires one sentinel per represented route and era.")
+    return queries, sentinels
+
+
+def inventory(scope, contract_sha256):
+    if scope.get("season_range") != [2017, 2025] or set(scope.get("season_inventory", {})) != set(map(str, YEARS)):
+        raise ScopeViolation("Expected the nine-season private development inventory.")
+    queries = set()
+    for season in YEARS:
+        entry = scope["season_inventory"][str(season)]
+        games = entry["provider_proxy_final_dates"]
+        if not games:
+            raise Rejected("A positive schedule baseline is required.")
+        for route, fields in (
+            ("/games/teams", ("missing_team_box_sides",)),
+            ("/games/players", ("empty_player_box_sides", "missing_player_box_sides")),
+        ):
+            queries.update(day_window(route, season, games[str(game)])
+                           for field in fields for game, _ in entry[field])
+        if entry["missing_or_empty_roster_program_ids"]:
+            queries.add(Query(ROSTER, season))
+        queries.update(Query(route, season) for route in (DIRECTORY, *CLASS_ROUTES))
+        days = [date.fromisoformat(value) for value in games.values()]
+        day, stop = min(days), max(days)
+        while day <= stop:
+            queries.add(Query(RATINGS, season, day.isoformat()))
+            day += timedelta(days=1)
+    ordered = sorted(queries, key=lambda q: (q.route not in WINDOW_ROUTES and q.route != ROSTER,
+                                              q.route == RATINGS, q.season, q.route, q.start))
+    groups = {}
+    for index, q in enumerate(ordered):
+        groups.setdefault((q.route, (q.season >= 2022) - (q.season <= 2019)), index)
+    document = {"batch": FIRST_BATCH, "partition": PARTITION, "scope_sha256": digest(scope),
+                "contract_sha256": contract_sha256, "queries": [asdict(q) for q in ordered],
+                "sentinels": sorted(groups.values())}
+    read_plan(document)
+    return document
+
+
+def validate_response(query, document, scope):
+    """Validate explicit scope before retaining any provider payload."""
+    if query.route == DIRECTORY:
+        if not isinstance(document, dict) or document.get("season") != query.season:
+            raise ScopeViolation("Directory season is absent or outside the request.")
+        if not all(isinstance(document.get(field), list) and all(isinstance(row, dict) for row in document[field])
+                   for field in ("teams", "conferences")):
+            raise Rejected("Historical directory shape did not verify.")
+        if not isinstance(document.get("seasonLabel"), str):
+            raise Rejected("Historical directory season label is invalid.")
+        names = ("sourceId", "mascot", "abbreviation", "displayName", "shortDisplayName")
+        for row in document["teams"]:
+            exact_fields(row, ("id", "school", "conferenceId", *names))
+            if (not integer(row["id"]) or not integer(row["conferenceId"], 0)
+                    or not isinstance(row["school"], str)
+                    or any(row[key] is not None and not isinstance(row[key], str) for key in names)):
+                raise Rejected("Historical directory team shape did not verify.")
+        for row in document["conferences"]:
+            exact_fields(row, ("id", "name", "abbreviation"))
+            if not integer(row["id"], 0) or not all(isinstance(row[key], str) for key in ("name", "abbreviation")):
+                raise Rejected("Historical directory conference shape did not verify.")
+        return document["teams"], False
+    if not isinstance(document, list) or not all(isinstance(row, dict) for row in document):
+        raise Rejected("Historical endpoint requires an array of records.")
+    field = "year" if query.route in CLASS_ROUTES else "season"
+    if any(type(row.get(field)) is not int or row[field] != query.season for row in document):
+        raise ScopeViolation("Historical response included unapproved or unproven season data.")
+    games = scope["season_inventory"][str(query.season)]["provider_proxy_final_dates"]
+    if query.route in WINDOW_ROUTES:
+        begin, end = parse_stamp(query.start), parse_stamp(query.stop)
+        for row in document:
+            tip = parse_stamp(row["startDate"])
+            if (not integer(row.get("gameId")) or not integer(row.get("teamId"))
+                    or games.get(str(row["gameId"])) != tip.date().isoformat() or not begin <= tip < end):
+                raise ScopeViolation("Historical game side escapes the positive schedule or window.")
+    if query.route == RATINGS and any(row.get("date") != query.start for row in document):
+        raise ScopeViolation("Ratings response date differs from the pinned date.")
+    check_rows(query.route, document)
+    return document, len(document) >= WINDOW_CAPS.get(query.route, float("inf"))

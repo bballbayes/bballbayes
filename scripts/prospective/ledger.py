@@ -16,7 +16,12 @@ LEASE_WINDOW = timedelta(hours=24)
 RESET_GUARD = timedelta(minutes=4)
 SHARED_LIMIT = 500_000
 
-MIGRATION = """
+FENCE_TRIGGER = """CREATE TRIGGER IF NOT EXISTS fence_legacy_during_prospective
+    BEFORE INSERT ON requests
+    WHEN NEW.work_package <> 'S07.P02' AND (SELECT fenced FROM prospective_control WHERE id=1)
+    BEGIN SELECT RAISE(ABORT, 'Account dispatch is fenced for prospective reservations'); END"""
+
+MIGRATION = f"""
 BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS prospective_ledger_schema (version INTEGER PRIMARY KEY);
 INSERT OR IGNORE INTO prospective_ledger_schema VALUES (1);
@@ -28,10 +33,7 @@ CREATE TABLE IF NOT EXISTS prospective_control (
     incident TEXT
 );
 INSERT OR IGNORE INTO prospective_control VALUES (1, 0, NULL);
-CREATE TRIGGER IF NOT EXISTS fence_legacy_during_prospective
-    BEFORE INSERT ON requests
-    WHEN NEW.work_package <> 'S07.P02' AND (SELECT fenced FROM prospective_control WHERE id=1)
-    BEGIN SELECT RAISE(ABORT, 'Account dispatch is fenced for prospective reservations'); END;
+{FENCE_TRIGGER};
 CREATE TABLE IF NOT EXISTS prospective_reservations (
     id INTEGER PRIMARY KEY, month TEXT NOT NULL, manifest TEXT NOT NULL,
     remaining INTEGER NOT NULL CHECK (remaining >= 0),
@@ -104,8 +106,9 @@ def account_session(directory, *, allow_migration=True):
 
 
 class Ledger:
-    def __init__(self, db):
+    def __init__(self, db, *, historical_batch=None):
         self.db = db
+        self.historical_batch = historical_batch
 
     def fence(self):
         with self.db:
@@ -125,6 +128,14 @@ class Ledger:
         with self.db:
             self.db.execute("UPDATE prospective_control SET incident=COALESCE(incident, ?) WHERE id=1", (code,))
 
+    def verify_legacy_fence(self):
+        row = self.db.execute(
+            "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='fence_legacy_during_prospective'"
+        ).fetchone()
+        expected = FENCE_TRIGGER.replace("IF NOT EXISTS ", "", 1)
+        if row is None or row[0].split() != expected.split():
+            raise Rejected("Original legacy dispatcher trigger failed verification.")
+
     def guard(self, now):
         if self.db.execute("SELECT fenced FROM prospective_control WHERE id=1").fetchone() != (1,):
             raise Rejected("Prospective dispatch requires an exclusive account fence.")
@@ -135,8 +146,11 @@ class Ledger:
 
     def month_counts(self, month):
         return self.db.execute(
-            "SELECT COUNT(*), COALESCE(SUM(work_package=?), 0) FROM requests WHERE quota_month=?",
-            (PACKAGE, month),
+            "SELECT COUNT(*), COALESCE(SUM(r.work_package=? AND "
+            "json_extract(p.evidence,'$.historical_batch') IS ?), 0) "
+            "FROM requests r LEFT JOIN prospective_attempts a ON a.request_id=r.id "
+            "LEFT JOIN prospective_reservations p ON p.id=a.reservation_id WHERE r.quota_month=?",
+            (PACKAGE, self.historical_batch, month),
         ).fetchone()
 
     def reserved(self, month):
@@ -186,11 +200,16 @@ class Ledger:
             "metered_reserved": reserved_metered, "shared_remaining_bound": remaining_bound,
         }
 
-    def reserve(self, budget, now, attempts, metered, manifest, *, execution_code_sha256=None):
+    def reserve(self, budget, now, attempts, metered, manifest, *, execution_code_sha256=None,
+                historical_approval=None):
         if not integer(attempts) or not integer(metered, 0) or metered > attempts:
             raise Rejected("Invalid reservation sizes.")
         evidence = self.check_budget(budget, now, attempts, metered)
         evidence.update(attempts_granted=attempts, metered_granted=metered)
+        if self.historical_batch is not None:
+            if manifest != self.historical_batch or historical_approval is None:
+                raise Rejected("Historical reservation requires the frozen batch and approval.")
+            evidence.update(historical_batch=self.historical_batch, historical_approval=historical_approval)
         if execution_code_sha256 is not None:
             evidence["execution_code_sha256"] = execution_code_sha256
         with self.db:

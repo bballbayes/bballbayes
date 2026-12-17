@@ -35,7 +35,7 @@ def canary_requests(day, games):
     )
 
 
-def read_control(path):
+def read_control(path, *, maximum_bytes=MAX_CONFIGURATION_BYTES):
     """Owner means root for the provisioned cross-UID workstation roles."""
     path = Path(path)
     if not path.is_absolute() or path.resolve() != path:
@@ -46,10 +46,10 @@ def read_control(path):
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
-                or info.st_mode & 0o037 or info.st_size > MAX_CONFIGURATION_BYTES):
+                or info.st_mode & 0o037 or info.st_size > maximum_bytes):
             raise Rejected("Control file must be root-owned with restricted permissions.")
-        content = stream.read(MAX_CONFIGURATION_BYTES + 1)
-    if len(content) > MAX_CONFIGURATION_BYTES:
+        content = stream.read(maximum_bytes + 1)
+    if len(content) > maximum_bytes:
         raise Rejected("Control file exceeds its limit.")
     return decode_json(content)
 
@@ -206,7 +206,7 @@ def check_canary(config, begin, expiry, permit, budget):
 def code_sha256(root):
     files = sorted((root / "scripts" / "prospective").glob("*.py"))
     files.extend(root / path for path in (
-        "tools/prospective_worker.py", "scripts/cbbd_cache.py", "scripts/check_cbbd_coverage.py",
+        "tools/prospective_worker.py", "tools/historical_acquisition.py", "scripts/cbbd_cache.py", "scripts/check_cbbd_coverage.py",
         "scripts/s05r_preflight.py", "scripts/cbbd_normalization.py",
     ))
     return digest([(str(path.relative_to(root)), sha256(path.read_bytes()).hexdigest()) for path in files])
