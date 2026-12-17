@@ -286,7 +286,7 @@ Expect `Recovery manifest and incident resolution recorded.` This command advanc
 
 ## Gate 3 — Authenticated recovery
 
-The owner reported that Gate 2 recorded the manifest succession and incident resolution. Confirm independent acceptance of that record and keep all other CBBD and CFBD clients paused. Use the same Gate 1 terminal and private backup. The [Gate 3 helper](operations/prepare_recovery_activation.py) verifies the installed fingerprint, private plan and immutable resolution, successor binding, original lock, dispatcher fence, window, source evidence, storage headroom and the nine-plus-one attempt allowance. It derives conservative bounds from the archived original approval and original reservation records, taking the highest recorded value for each bound. The owner must confirm those bounds still cover outstanding commitments and unrecorded attempts.
+The owner reported that Gate 2 recorded the manifest succession and incident resolution. Confirm independent acceptance of that record and keep all other CBBD and CFBD clients paused. Use the private Gate 1 backup. The fresh-terminal preflight below locates it by matching installed evidence. The [Gate 3 helper](operations/prepare_recovery_activation.py) verifies the installed fingerprint, private plan and immutable resolution, successor binding, original lock, dispatcher fence, window, source evidence, storage headroom and the nine-plus-one attempt allowance. It derives conservative bounds from the archived original approval and original reservation records, taking the highest recorded value for each bound. The owner must confirm those bounds still cover outstanding commitments and unrecorded attempts.
 
 ### Renew the expired execution window
 
@@ -361,6 +361,47 @@ gate3() (
 )
 quiet && gate3 check
 ```
+
+### Read-only preflight from a fresh terminal
+
+The owner confirmed the renewal installation and retained the previous reviewed application. Run this block from the owner account on the workstation. It selects one private Gate 1 backup by matching the installed plan bytes and dispatcher file hash. The helper checks the observed lock inode after acquiring the lock. The original migration inode was captured in the Gate 1 terminal, so this fresh-terminal command cannot independently compare against that historical value.
+
+```bash
+(
+  set -euo pipefail
+  repo="$HOME/.local/share/bballbayes/experiments/cbbd-discovery-review-checkout"
+  revision=f6f345dab307cd11c50a0f0fafbd8ae3680335a9
+  reviewed=95c2ae4200fb33315ffcc2be6f3ed1a834f2408a19ab32198f6630876740ff1f
+  socket=bballbayes-prospective.socket
+  test "$(systemctl is-enabled "$socket" || true)" = disabled
+  test "$(systemctl show -p ActiveState --value "$socket")" = inactive
+  units=$(systemctl list-units --no-legend --no-pager \
+    --state=active,activating,deactivating,reloading 'bballbayes-prospective*')
+  test -z "$units"
+
+  backup=$(sudo bash -euc '
+    shopt -s nullglob
+    controls=/etc/bballbayes-prospective
+    read -r live_hash _ <<< "$(sha256sum "$controls/dispatcher.json")"
+    matches=()
+    for dir in /var/lib/bballbayes-prospective/cutover-backup/recovery.*; do
+      [[ -d "$dir" && ! -L "$dir" && -f "$dir/successor.file.sha256" ]] || continue
+      cmp -s "$dir/recovery.json" "$controls/recovery.json" || continue
+      [[ $(<"$dir/successor.file.sha256") == "$live_hash" ]] && matches+=("$dir")
+    done
+    if (( ${#matches[@]} != 1 )); then
+      printf "%s\n" "Expected exactly one matching private Gate 1 backup." >&2
+      exit 1
+    fi
+    printf "%s\n" "${matches[0]}"
+  ')
+  inode=$(sudo stat -c '%d:%i' /var/lib/bballbayes-prospective/ledger/pilot.lock)
+  git -C "$repo" show "$revision:docs/operations/prepare_recovery_activation.py" |
+    sudo /usr/bin/python3 -IB - check "$backup" "$inode" "$reviewed"
+)
+```
+
+Expect `Gate 3 read-only preflight passed`. The helper derives the proposed window from trusted workstation time and reconstructs conservative quota bounds from the archived approval and original reservations. Fresh provider reconciliation occurs during the separately authorized opening and closing probes. Stop on a failed check.
 
 ### Prepare normal and failure shutdown
 
