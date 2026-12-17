@@ -1,6 +1,6 @@
 # BBallBayes system state
 
-**Verified 2026-12-17 UTC.** Checkpoint subject `S07.P03: Record recovered canary and prepare final acceptance audit`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
+**Verified 2026-12-17 UTC.** Checkpoint subject `S07.P03: Diagnose completion audit checks individually`, based on independently reviewed `3578d3d`. [Owner-run discovery](README.md#one-time-cbbd-discovery) · [Canary provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md)
 
 | Area | Current state |
 | --- | --- |
@@ -11,4 +11,4 @@
 | Research controls | D-04, DATA-02, the protected ending-year-2026 holdout, archived benchmarks, qualification findings and all model and release gates remain in force. |
 | Synchronization | The owner confirmed verified Gate 1 installation of independently reviewed `3578d3d`. The retained rollback release is `c90ba7c`. The owner confirmed software-only installation of independently reviewed `f6f345d` and retention of the `3578d3d` rollback tree. Read-only fingerprint checks matched both trees, and the approval and socket paths were absent. The sandbox could not read the private plan or ledger or query the systemd bus. Private host evidence and pins stay outside Git. |
 
-**Next action.** Run the final read-only workstation audit and record its sanitized result. Historical expansion and S07.P04 persistent activation remain separately gated. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)
+**Next action.** Run the revised per-check read-only workstation audit and record its sanitized result. Historical expansion and S07.P04 persistent activation remain separately gated. [Production recovery deployment](docs/PROSPECTIVE_RECOVERY_DEPLOYMENT.md)
