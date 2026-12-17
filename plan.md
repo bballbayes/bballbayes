@@ -155,14 +155,6 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
-### S07.P03 — System76 rehearsal and bounded 2027 canary
-
-**Dependencies.** Owner acceptance of the [S07.P02 offline checkpoint](completed.md#s07p02--offline-prospective-acquisition-foundations), owner-approved workstation configuration and separate authenticated canary authorization.
-
-**Requirements and acceptance.** Rehearse user timer and service recovery on synthetic inputs under provisioned distinct POSIX identities. Verify kernel peer credentials, denial of protected paths and inherited descriptors, owner activation, credential delivery, storage unlock and unattended boot and logout. Measure approved 2027 endpoint contracts, quota reconciliation, coverage and workstation requirements only under separate canary authorization and owner-frozen caps. [Rehearsal and canary](docs/PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
-
-**Owner gate.** The owner accepted the transient System76 rehearsal and completed production provisioning, including operational ledger cutover and credential installation. The first manual canary stopped on a response-contract incident after quota reconciliation succeeded. The owner accepted the corrected validator after an offline replay. The owner accepted the recovery architecture and confirmed independent review of the published implementation. The owner confirmed verified recovery installation at Gate 1. The owner confirmed Gate 2 manifest succession and incident resolution. The expired Gate 3 execution window now has a controlled renewal path. The owner confirmed the reviewed renewal runtime installation. The owner reported successful Gate 3 recovery with 17 cumulative attempts. Complete the read-only acceptance audit and retain the private reconciliation before persistent collection review. Endpoint, coverage and resource evidence remains incomplete. Real boot, logout and storage-unlock checks remain required before persistent activation. [Recovery procedure](docs/PROSPECTIVE_CANARY_RECOVERY.md) · [Provisioning and rollback](docs/PROSPECTIVE_CANARY_PROVISIONING.md) · [15-leg policy](docs/PROSPECTIVE_CANARY_MANIFEST.json)
-
 ### S07.P04 — Persistent 2027 shadow capture
 
 **Dependencies.** Accepted S07.P03, reviewed terms and cycle mapping, a signed-off operating manifest, and separate owner activation. Qualifications and any model use remain separately gated.
