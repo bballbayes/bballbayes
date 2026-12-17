@@ -439,3 +439,26 @@ Confirm the exact resolved plan, covered quota commitments, paused shared-accoun
 ```
 
 Expect a successful client exit and private journal status `canary-complete`. The opening and closing authenticated `/info` calls count toward nine nominal requests. The opening reconciliation gates all metered work, and closing reconciliation is required for completion. The runtime enforces at most ten new attempts and 18 cumulative, at most 512 MiB, and the existing authorization window of at most 45 minutes. Routine manual dashboard checks are unnecessary. Keep raw evidence private, exclude protected data and preserve the ledger and the closed approval. The exit handler revokes the live approval and stops the manual socket and broker instances. On any nonzero exit, anomaly or partial result, keep dispatch closed and review the original window and ledger before any separately reviewed resume. [Bounded continuation](PROSPECTIVE_CANARY_RECOVERY.md#5-authorize-a-bounded-continuation)
+
+## Final read-only acceptance audit
+
+The owner reported `canary-complete` with client exit zero on December 17, 2026. The reported run used 17 cumulative attempts and nine new requests, carried five previously validated captures and revalidated one quarantined response offline. The private report includes quota and storage values. Treat these as owner-reported until the workstation audit passes.
+
+Run from the checkout containing the reviewed audit commit. Set `audit_revision` to that commit and run:
+
+```bash
+(
+    set -euo pipefail
+    git show "$audit_revision:docs/operations/audit_recovery_completion.py" |
+        sudo /usr/bin/python3 -IB -
+)
+```
+
+The command checks socket and broker inactivity, timer state and closed approval archival. Under the original lock it verifies the immutable resolution, successor binding, legacy fence, original attempt and receipt pins, five preserved captures and the original quarantine. It reconciles all nine renewed slots, recalculates quota from the opening and closing observations and metered headers, and verifies receipt provenance, hashes, observation versions and response contracts. It compares the recalculated report with the private completion evidence, and distinguishes an empty response from a populated capture. Only summary data and route-level counts are printed. The client exit code comes from the owner report. The earlier confirmed migration audit remains the evidence for the 471 migrated rows.
+
+Keep exact request identifiers, approval bodies, balance values, timestamps finer than the public checkpoint and raw responses in private storage. A passing scoped audit establishes the canary's planned coverage and reconciliation. Data admission still depends on the independent qualification requirements.
+
+## Next acquisition gates
+
+1. Reuse the completed ending-year 2017–2025 historical player-box and roster capture and pinned schedule and team-box caches. Freeze a gap-only work package for the missing endpoint families. Sample unresolved route contracts and rights under separate bounded permission, then size and approve resumable batches by season and endpoint. Keep the existing fence and use a historical partition with a ledger-aware sender that cooperates with prospective reservations. The fenced legacy runner requires a reviewed integration before dispatch. Protect ending year 2026 and preserve historical availability labels. [Historical capture](S05R_HISTORICAL_ACQUISITION.md#verified-historical-capture-and-offline-audit) · [Acquisition priorities](CBBD_TIER6_ACQUISITION_STRATEGY.md)
+2. Prepare 2027 incremental collection under S07.P04. Define daily incremental scope, priority freshness, resource ceilings, service identities and rollback, then rehearse boot, logout, restart and missed-slot recovery offline. Make the daily job idempotent and retain exact-version receipts, explicit gap dispositions and automatic provider reconciliation. A separately approved limited activation must produce seven consecutive reviewed days with at least 95% priority-slot dispatch by due time plus 15 minutes, full slot and attempt accounting, valid hashes and zero partition or secret leaks. Historical and prospective writers share the original ledger and lock. Qualification and model admission remain separately gated. [Operating acceptance](PROSPECTIVE_ACQUISITION_SPEC.md#implementation-phases-and-acceptance)
