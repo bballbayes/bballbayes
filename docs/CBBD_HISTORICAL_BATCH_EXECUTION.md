@@ -125,18 +125,25 @@ python3 tools/historical_acquisition.py status \
   --ledger "$ledger_root" --raw "$historical_root"
 ```
 
-For Parquet, replace `status` with `warehouse` and add `--destination "$private_warehouse_root"`. The optional DuckDB package is needed only for export. The exporter revalidates hashes and scope, stages private Zstandard Parquet tables for receipts, observations and deduplicated row versions. Directory team and conference records have distinct natural keys and retain their common receipt. Split captures are revalidated against the exact child query, and publishes an immutable checksummed generation. Repeated bytes retain separate attempt receipts. Historical availability is NULL. The same schema is available for existing verified 2027 observations with `warehouse-current --ledger "$ledger_root" --raw "$current_2027_root" --destination "$current_warehouse_root"`. The current export preserves the captured availability evidence and omits saturated and quarantined bodies. It takes the original lock for a consistent read, so use an offline maintenance interval. Keep historical and 2027 roots physically separate when registering analytical views. Build strict as-of relations only from rows with a verified availability time and use the historical relation for retrospective work. No protected partition is an input.
+For Parquet, replace `status` with `warehouse` and add `--destination "$private_warehouse_root"`. The optional DuckDB package is needed only for export. The exporter revalidates hashes and scope, stages private Zstandard Parquet tables for receipts, observations and deduplicated row versions, then publishes an immutable checksummed generation. Directory teams and conferences have distinct natural keys and retain their common receipt. The exporter validates split captures against the exact child query. Repeated bytes retain separate attempt receipts. Historical availability is NULL. The same schema is available for existing verified 2027 observations with `warehouse-current --ledger "$ledger_root" --raw "$current_2027_root" --destination "$current_warehouse_root"`. The current export preserves the captured availability evidence and omits saturated and quarantined bodies. It takes the original lock for a consistent read, so use an offline maintenance interval. Keep historical and 2027 roots physically separate when registering analytical views. Build strict as-of relations only from rows with a verified availability time and use the historical relation for retrospective work. No protected partition is an input.
 
 The broader endpoint catalog remains the roadmap for subsequent batches. High-volume plays, substitutions, lineups, unfiltered catalogs, additional low-frequency families and production warehouse qualification require their reviewed selectors, sentinel coverage and capacity checks. The existing prospective planner continues to own 2027 due slots, late finals and versioned current-season captures under its own authorization. Persistent scheduling still has a separate approval and host acceptance gate.
 
 ## DuckDB release check
 
-Install DuckDB into a disposable development virtual environment from a trusted wheel before warehouse acceptance. This step uses synthetic fixtures only.
+Use the verified DuckDB 1.5.6 CPython 3.10 x86-64 wheel. Its SHA-256 is `dbd348e9ebdc8b28f1f9930efb5a74a382063c35d9c43901075566fbae50ab5c`. Set `wheel` to the absolute local path. This verification uses only synthetic fixtures.
 
 ```bash
-python3 -m venv /tmp/bballbayes-historical-duckdb
-/tmp/bballbayes-historical-duckdb/bin/python -m pip install --no-index /absolute/path/to/reviewed/duckdb.whl
-env -u CBBD_API_KEY /tmp/bballbayes-historical-duckdb/bin/python -m unittest discover -s tests -p test_historical_acquisition.py -v
+set -euo pipefail
+: "${wheel:?Set the local DuckDB wheel path}"
+printf '%s  %s\n' dbd348e9ebdc8b28f1f9930efb5a74a382063c35d9c43901075566fbae50ab5c "$wheel" |
+  sha256sum --check --status
+venv="$(mktemp -d "${TMPDIR:-/tmp}/bballbayes-duckdb.XXXXXXXX")"
+python3.10 -m venv "$venv"
+"$venv/bin/python" -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$wheel"
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
+  "$venv/bin/python" -m unittest test_historical_acquisition.HistoricalTest.test_actual_parquet_generation -v
+env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
 ```
 
-Require the actual Parquet test to pass. It writes immutable files, reopens them with DuckDB, checks the separate conference and team keys and unchanged historical availability, and verifies repeat publication.
+Require the Parquet test to pass. It publishes immutable files, reopens them with DuckDB, checks the separate team and conference keys, confirms historical availability stays NULL, and verifies that repeat publication yields the same manifest. [Offline deployment checkpoint](../completed.md#s07p04--verify-parquet-and-prepare-deployment)

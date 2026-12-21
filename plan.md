@@ -157,7 +157,7 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 ### S07.P04 — Historical live acceptance and expansion
 
-**Dependencies.** Independently reviewed first-batch checkpoint, owner deployment and one bounded acquisition approval. The approved offline runner scope is recorded in [completed work](completed.md#s07p04--offline-bounded-historical-engine).
+**Dependencies.** Independently reviewed first-batch checkpoint, owner deployment and one bounded acquisition approval. The offline scope and Parquet release verification are recorded in [completed work](completed.md#s07p04--verify-parquet-and-prepare-deployment).
 
 **Acceptance checks.** Reconcile the completed batch against the shared ledger and provider balance. Verify projected and observed coverage, scope, receipts, warehouse publication and restore. Size later endpoint families from the measured run and plan their positive selectors, sample gates and bulk or fallback routes.
 
