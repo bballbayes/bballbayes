@@ -155,13 +155,13 @@ The initial acquisition and offline qualification audit are complete. Review the
 
 A separately authorized prospective shadow collector can expand exact-version roster, availability, ratings and event capture. Validate latency, lineage and partition isolation before funding any live work. The scoreboard and live game-state research are post-MVP and require fresh approval. [Prospective and live strategy](docs/CBBD_TIER6_ACQUISITION_STRATEGY.md#prospective-and-live-collection)
 
-### S07.P04 — Historical live acceptance and expansion
+### S07.P04 — Monthly acquisition and historical backfill
 
-**Blocked at historical validation.** The owner reported a stop on the fifth start. Preserve the open incident, three captures and original approval. The owner reported review of the [offline correction](docs/CBBD_HISTORICAL_VALIDATION.md). Follow the [separate operator gates](docs/CBBD_RECOVERY_493.md) for any authorized software transition, incident disposition or renewed execution approval.
+**Next implementation.** Follow the [monthly acquisition plan](docs/CBBD_MONTHLY_ACQUISITION.md). The owner reports a valid empty ratings response with no incident or unresolved work. Preserve the prior 17 starts and all evidence. Start a fresh sweep under monthly scope when authorized. No Batch 1 recovery is planned.
 
-**Dependencies.** Independently reviewed first-batch checkpoint, owner deployment and one bounded acquisition approval. The offline scope and Parquet release verification are recorded in [completed work](completed.md#s07p04--verify-parquet-and-prepare-deployment).
+**First deliverable.** Build and test the serial downloader offline using the existing account controls and private immutable storage. Separate scope safety from downstream validation. Record valid empties, isolate unexpected schemas and continue independent work. Test restart, retry bounds, quota and storage stops, and zero protected access before network execution.
 
-**Acceptance checks.** Reconcile the completed batch against the shared ledger and provider balance. Verify projected and observed coverage, scope, receipts, warehouse publication and restore. Size later endpoint families from the measured run and plan their positive selectors, sample gates and bulk or fallback routes.
+**Historical acceptance and expansion.** Reconcile requests, provider balances, verified receipts and coverage by family. Keep missing or unqualified data explicit. Expand to per-game events and the remaining eligible endpoint families. Verify warehouse publication and restore separately before analytical use. Monthly operating limits and actual retrieval require explicit owner authorization.
 
 ### S07.P04 — Persistent 2027 shadow capture
 
