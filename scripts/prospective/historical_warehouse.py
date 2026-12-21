@@ -11,7 +11,7 @@ from scripts.prospective.configuration import parse_manifest
 from scripts.prospective.contracts import PARTITION as CURRENT_PARTITION
 from scripts.prospective.contracts import SEASON, Rejected, decode_json, digest
 from scripts.prospective.filesystem import immutable_write, private_bytes, private_root, sync_directory
-from scripts.prospective.historical_plan import DIRECTORY, PARTITION, validate_response
+from scripts.prospective.historical_plan import DIRECTORY, PARTITION, verify_projection
 from scripts.prospective.store import CaptureStore, row_identity
 
 
@@ -21,12 +21,11 @@ def records(batch):
         for query, receipt in batch.leaf_captures(parent):
             body = batch.store.body(receipt["payload_sha256"])
             document = decode_json(body)
-            rows, saturated = validate_response(query, document, batch.scope)
+            rows, saturated = batch.validate(query, document, receipt.get("schedule_sha256"))
             if saturated or len(rows) != receipt["result"]["rows"]:
                 raise Rejected("Historical receipt cannot be reproduced from its payload.")
+            verify_projection(query, receipt["result"], document, rows)
             if query.route == DIRECTORY:
-                if receipt["result"].get("conference_rows", len(document["conferences"])) != len(document["conferences"]):
-                    raise Rejected("Historical directory conference count differs from its receipt.")
                 rows = ([row | {"directory_record_type": "team"} for row in rows]
                         + [row | {"directory_record_type": "conference"} for row in document["conferences"]])
             yield query, receipt, rows
@@ -121,10 +120,11 @@ def publish_rows(entries, destination, raw_root, partition, pin):
                                   (receipt["attempt"], partition, season, endpoint, observed,
                                    available, receipt["payload_sha256"], canonical_json(receipt)))
                 if rows:
+                    ordinals = receipt.get("result", {}).get("source_ordinals", range(len(rows)))
                     versions = [(digest(row), canonical_json(row)) for row in rows]
                     warehouse.executemany("INSERT OR IGNORE INTO row_versions VALUES (?, ?)", versions)
                     warehouse.executemany("INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-                        (*prefix, ordinal, (canonical_json([row["directory_record_type"], row["id"]]) if endpoint == DIRECTORY
+                        (*prefix, ordinals[ordinal], (canonical_json([row["directory_record_type"], row["id"]]) if endpoint == DIRECTORY
                                            else row_identity(endpoint, receipt["target"], row)),
                          version, observed, available)
                         for ordinal, (row, (version, _)) in enumerate(zip(rows, versions, strict=True))

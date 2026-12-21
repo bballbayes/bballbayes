@@ -19,7 +19,9 @@ from scripts.cbbd_cache import CacheError, canonical_json, require_private
 from scripts.prospective.clock import host_clock
 from scripts.prospective.configuration import code_sha256, read_control
 from scripts.prospective.contracts import Rejected, decode_json, digest, stamp
-from scripts.prospective.historical_engine import Batch, HistoricalStore, approval_budget, approval_chain
+from scripts.prospective.historical_engine import (
+    ORIGINAL_CODE, RECOVERY_PINS, Batch, HistoricalStore, approval_budget, approval_chain,
+)
 from scripts.prospective.historical_plan import (
     CURRENT_FLOOR, EXTRA_ROUTES, HEX, MAX_ATTEMPTS, WORKSPACE_BYTES, inventory,
 )
@@ -88,6 +90,43 @@ def installed_plan():
     return plan, scope, pin, code, (lock.st_dev, lock.st_ino)
 
 
+def installed_schedule(approval):
+    if "schedule_sha256" not in approval:
+        return None
+    schedule = read_control(CONTROL / "schedule.json")
+    if digest(schedule) != approval["schedule_sha256"] or schedule["plan_sha256"] != approval["plan_sha256"]:
+        raise Rejected("The nonfinal schedule differs from the reviewed supplement.")
+    return schedule
+
+
+def review_incident():
+    """Read-only, no credentials. Never change the latch or grant retry authority."""
+    if os.path.lexists(CONTROL / "approval.json"):
+        raise Rejected("Close the historical authorization before review.")
+    plan, scope, pin, code, lock_identity = installed_plan()
+    head = approval_head()
+    old = archived_approval(head)
+    archive = CONTROL / "approvals"
+    if (code == ORIGINAL_CODE or digest([old, ORIGINAL_CODE]) != head or "previous_approval" in old
+            or not (archive / f"{head}.json").samefile(archive / f"{head}.started")):
+        raise Rejected("Expected the original activated historical approval and reviewed correction.")
+    with locked_read(DATA / "ledger", lock_identity) as source:
+        ledger = Ledger(source, historical_batch=pin)
+        ledger.verify_legacy_fence()
+        if (not ledger.transition_ready(expected_incident="historical-validation")
+                or source.execute("SELECT fenced FROM prospective_control WHERE id=1").fetchone() != (1,)
+                or source.execute("PRAGMA integrity_check").fetchall() != [("ok",)]):
+            raise Rejected("Unexpected account state during incident review.")
+        batch = Batch(ledger, HistoricalStore(DATA / "historical-2017-2025", create=False),
+                      plan, scope, None, None, None, execution_code_sha256=code)
+        batch.authorizations = approval_chain(old, plan, ORIGINAL_CODE, archived_approval)
+        if batch.issued() != 5:
+            raise Rejected("Expected exactly five prior starts.")
+        return {"status": "incident-open", "attempts": 5, "captures": 3, "previous_approval": head,
+                "prefix_sha256": batch.original_prefix(head), "code_sha256": code,
+                "schedule_sha256": digest(read_control(CONTROL / "schedule.json"))}
+
+
 def proposed_approval(args):
     plan, _, pin, code, _ = installed_plan()
     reading = host_clock()
@@ -106,7 +145,17 @@ def proposed_approval(args):
         raise Rejected("Use explicit renewal only after a prior historical authorization.")
     if previous is not None:
         approval["previous_approval"] = previous
+        old = archived_approval(previous)
+        if "schedule_sha256" in old:
+            approval.update({key: old[key] for key in RECOVERY_PINS})
+    if args.recovery_prefix:
+        if not previous or "schedule_sha256" in approval:
+            raise Rejected("Recovery applies only to the original historical approval.")
+        approval.update(prefix_sha256=args.recovery_prefix, schedule_sha256=args.recovery_schedule)
+    elif args.recovery_schedule:
+        raise Rejected("A schedule requires explicit incident recovery.")
     approval_chain(approval, plan, code, archived_approval)
+    installed_schedule(approval)
     # The caller installs the returned private document only at the owner execution gate.
     return approval
 
@@ -136,6 +185,7 @@ def run():
     if approval_head() != active_pin or archived_approval(active_pin) != active:
         raise Rejected("The active historical approval must already be archived.")
     chain = approval_chain(active, plan, code, archived_approval)
+    schedule = installed_schedule(active)
 
     def fixed_approval():
         if approval() != active:
@@ -159,7 +209,8 @@ def run():
         kernel_filesystem((credential_dir, Path("/usr/lib")), (ledger_path, workspace),
                           (approval_path, *(Path(path).resolve() for path in HOST_FILES if Path(path).is_file())))
         batch = Batch(Ledger(account.db, historical_batch=pin), HistoricalStore(workspace),
-                      plan, scope, fixed_approval, host_clock, transport, execution_code_sha256=code, archive=chain.get)
+                      plan, scope, fixed_approval, host_clock, transport, execution_code_sha256=code, archive=chain.get,
+                      schedule=schedule)
         return batch.run(time.sleep)
 
 
@@ -194,7 +245,8 @@ def installed_audit(pin):
     with locked_read(DATA / "ledger", lock_identity) as source:
         batch = Batch(Ledger(source, historical_batch=batch_pin),
                       HistoricalStore(DATA / "historical-2017-2025", create=False),
-                      plan, scope, None, None, None, execution_code_sha256=code)
+                      plan, scope, None, None, None, execution_code_sha256=code,
+                      schedule=installed_schedule(approval))
         return batch.audit(approval, archived_approval)
 
 
@@ -224,6 +276,7 @@ def activation_pin(path):
     if approval.get("previous_approval") != approval_head():
         raise Rejected("Historical approval must succeed the last owner activation.")
     approval_chain(approval, plan, code, archived_approval)
+    installed_schedule(approval)
     return digest([approval, code])
 
 
@@ -242,8 +295,9 @@ def inspect(args):
             source.backup(snapshot)
         scope, plan = (decode_json(path.read_bytes()) for path in (args.inventory, args.plan))
         pin = confirmed_plan(plan, scope, args.contract.read_bytes())
+        schedule = decode_json(args.schedule.read_bytes()) if args.schedule else None
         batch = Batch(Ledger(snapshot, historical_batch=pin), HistoricalStore(args.raw, create=False),
-                      plan, scope, None, None, None)
+                      plan, scope, None, None, None, schedule=schedule)
         if args.action == "warehouse":
             return publish(batch, args.destination)
         return batch.progress()
@@ -262,11 +316,15 @@ def main():
         candidate.add_argument(f"--{key}", required=True, type=int)
     candidate.add_argument("--hours", type=int, choices=range(1, 7), default=6)
     candidate.add_argument("--renew", action="store_true")
+    candidate.add_argument("--recovery-prefix")
+    candidate.add_argument("--recovery-schedule")
+    sub.add_parser("review-493")
     sub.add_parser("open-pin")
     sub.add_parser("activation-pin").add_argument("candidate", type=Path)
     sub.add_parser("audit").add_argument("approval_pin")
     for action in ("status", "warehouse"):
         task = sub.add_parser(action)
+        task.add_argument("--schedule", type=Path)
         for key in ("inventory", "contract", "plan", "ledger", "raw"):
             task.add_argument(f"--{key}", type=Path, required=True)
         if action == "warehouse":
@@ -280,6 +338,8 @@ def main():
             result = prepare(args.inventory, args.contract, args.workspace)
         elif args.action == "run":
             result = run()
+        elif args.action == "review-493":
+            result = review_incident()
         elif args.action == "candidate":
             result = proposed_approval(args)
         elif args.action == "open-pin":

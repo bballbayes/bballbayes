@@ -18,7 +18,9 @@ from unittest.mock import patch
 from scripts.cbbd_cache import canonical_json
 from scripts.prospective.contracts import Rejected, digest, stamp
 from scripts.prospective.dispatcher import FixtureResponse
-from scripts.prospective.historical_engine import Batch, HistoricalStore, approval_budget, approval_chain
+from scripts.prospective.historical_engine import (
+    FAILED_QUERY, ORIGINAL_CODE, Batch, HistoricalStore, approval_budget, approval_chain, validation_failure,
+)
 from scripts.prospective.historical_plan import (
     CURRENT_FLOOR, DIRECTORY, FIRST_BATCH, PARTITION, WORKSPACE_BYTES, Query, day_window, inventory, validate_response,
 )
@@ -47,10 +49,13 @@ def scope():
 
 class HistoricalTest(unittest.TestCase):
     @contextmanager
-    def scenario(self, queries, responses, *, max_attempts=30):
+    def scenario(self, queries, responses, *, max_attempts=30, sentinels=None):
         data = scope()
         plan = {"batch": FIRST_BATCH, "partition": PARTITION, "scope_sha256": digest(data),
-                "contract_sha256": "b"*64, "queries": [asdict(query) for query in queries], "sentinels": [0]}
+                "contract_sha256": "b"*64, "queries": [asdict(query) for query in queries], "sentinels": sentinels or [0]}
+        if FAILED_QUERY in queries:
+            data["season_inventory"]["2023"]["provider_proxy_final_dates"] = {"12": "2023-03-04"}
+            plan["scope_sha256"] = digest(data)
         clock, targets = FakeClock(), []
         approval = {"plan_sha256": digest(plan), "not_before": stamp(NOW - timedelta(minutes=2)),
                     "expires": stamp(NOW + timedelta(hours=6) - timedelta(minutes=2)), "enabled": True, "additional_cost_usd": 0,
@@ -402,3 +407,201 @@ class HistoricalTest(unittest.TestCase):
             self.assertEqual(actual, [('["conference",1]', "Synthetic Conference", None),
                                       ('["team",1]', None, None)])
             self.assertEqual(publish(batch, output), manifest)
+
+    def test_all_seven_endpoint_scope_and_schema_boundaries(self):
+        stats = {"points": {"total": None}, "fieldGoals": {"made": 1, "attempted": 2},
+                 "freeThrows": {"made": None, "attempted": None}, "rebounds": {"offensive": 1},
+                 "turnovers": {"total": None}}
+        side = {"gameId": 12, "teamId": 1, "season": 2017, "startDate": "2017-01-02T03:00:00Z",
+                "team": "A", "opponent": "B", "gameMinutes": None, "isHome": True}
+        cases = [
+            (day_window("/games/teams", 2017, "2017-01-02"), side | {"teamStats": stats, "opponentStats": stats}),
+            (day_window("/games/players", 2017, "2017-01-02"), side | {"players": [
+                {"athleteId": 2, "points": None, "minutes": None}]}),
+            (Query("/teams/roster", 2017), {"season": 2017, "teamId": 1, "team": "A", "players": []}),
+            (Query("/ratings/history", 2017, "2017-01-02"),
+             {"season": 2017, "date": "2017-01-02", "teamId": 1, "series": "replay", "games": 0,
+              "offensiveRating": None, "defensiveRating": None, "netRating": None, "srs": None}),
+            (Query("/recruiting/players", 2017), {"year": 2017, "id": 1, "name": "A", "stars": 0, "rating": 0}),
+            (Query("/recruiting/teams", 2017), {"year": 2017, "teamId": 1, "ranking": 1, "rating": 0}),
+            (Query(DIRECTORY, 2017), directory(2017)),
+        ]
+        for query, row in cases:
+            field = "season" if "season" in row else "year"
+            with self.subTest(route=query.route):
+                validate_response(query, row if query.route == DIRECTORY else [row], scope())
+                for wrong in (2026, None, True, "2017"):
+                    bad = row | {field: wrong}
+                    with self.assertRaises(Rejected):
+                        validate_response(query, bad if query.route == DIRECTORY else [row, bad], scope())
+                malformed = row.copy()
+                malformed.pop(next(reversed(row)))
+                with self.assertRaises(Rejected):
+                    validate_response(query, malformed if query.route == DIRECTORY else [malformed], scope())
+        with self.assertRaises(Rejected):
+            validate_response(cases[3][0], [cases[3][1] | {"date": "2017-01-03"}], scope())
+
+    def test_nonfinal_requires_separate_positive_evidence_and_counts_toward_cap(self):
+        query = day_window("/games/players", 2017, "2017-01-02")
+        row = {"season": 2017, "gameId": 13, "teamId": 1, "opponentId": 2, "startDate": "2017-01-02T03:00:00Z",
+               "team": "A", "opponent": "B", "gameMinutes": None, "isHome": True, "players": []}
+        final = row | {"gameId": 12}
+        extra = {"2017/13": ["2017-01-02T03:00:00.000000+00:00", 1, 2, "postponed"]}
+        with self.assertRaises(Rejected):
+            validate_response(query, [final, row], scope())
+        self.assertEqual(validate_response(query, [row]*999 + [final], scope(), nonfinal=extra), ([final], True))
+        for change in ({"gameId": 14}, {"opponentId": 1}, {"teamId": 2}, {"season": 2026}, {"isHome": False},
+                       {"startDate": "2017-01-02T03:00:01Z"}, {"players": [None]}):
+            with self.assertRaises(Rejected):
+                validate_response(query, [final, row | change], scope(), nonfinal=extra)
+        with self.assertRaises(Rejected):
+            validate_response(query.split()[1], [row], scope(), nonfinal=extra)
+
+    def test_quarantine_is_immutable_and_never_a_capture(self):
+        query = Query("/teams/roster", 2017)
+        bad = reply([{"season": 2017, "team": "UNTRUSTED", "teamId": 1, "players": False}], remaining="499999")
+        with self.scenario([query], [info(), bad]) as (batch, clock, targets, _):
+            self.assertEqual(batch.run(clock.advance)["status"], "validation-failed")
+            attempt, result = batch.ledger.attempts(batch.slot(query))[0]
+            receipt = batch.store.receipt(attempt)
+            self.assertEqual(result["reason"], "endpoint-schema")
+            self.assertEqual(result["receipt_sha256"], digest(receipt))
+            self.assertEqual(receipt["balance"], 499999)
+            self.assertNotIn("UNTRUSTED", canonical_json(receipt))
+            self.assertIsNone(receipt["available_by"])
+            self.assertNotIn("payload_sha256", receipt)
+            pin = sha256(bad.chunks[0]).hexdigest()
+            self.assertEqual(receipt["quarantine_sha256"], pin)
+            self.assertEqual(batch.store.body(pin, quarantine=True), bad.chunks[0])
+            self.assertEqual(list(records(batch)), [])
+            self.assertEqual(list((batch.store.root / "objects").iterdir()), [])
+            batch.verify_staged(attempt, receipt)
+            with self.assertRaises(Rejected):
+                batch.store.persist(attempt, receipt | {"bytes": 0})
+            with self.assertRaises(Rejected):
+                batch.run(clock.advance)
+            self.assertEqual(targets, ["/info", query.target])
+            path = batch.store.root / "quarantine" / pin
+            self.assertEqual(path.stat().st_mode & 0o777, 0o400)
+            path.chmod(0o600)
+            path.write_bytes(b"[]")
+            with self.assertRaises(Rejected):
+                batch.verify_staged(attempt, receipt)
+        with self.scenario([query], [info(), bad]) as (batch, clock, _, _):
+            with patch("scripts.prospective.historical_engine.QUARANTINE_LIMIT", 1):
+                batch.run(clock.advance)
+            attempt, result = batch.ledger.attempts(batch.slot(query))[0]
+            self.assertEqual(result["retention"], "quarantine-cap")
+            self.assertNotIn("quarantine_sha256", batch.store.receipt(attempt))
+            self.assertEqual(list((batch.store.root / "quarantine").iterdir()), [])
+
+    def test_no_body_for_unproven_scope_or_bad_json_or_account(self):
+        query = day_window("/games/players", 2017, "2017-01-02")
+        bad = {"season": 2017, "gameId": 12, "teamId": 1, "startDate": "2017-01-02T03:00:00Z"}
+        for response, reason in (
+            (reply([bad, bad | {"season": 2026}]), "season-or-year"),
+            (reply([bad, bad | {"gameId": 13}]), "game-outside-positive-schedule"),
+            (reply([bad, bad | {"startDate": "unsafe"}]), "invalid-utc-tip"),
+            (FixtureResponse(200, (b"invalid",)), "invalid-json"),
+            (None, "transport-or-account"),
+        ):
+            with self.scenario([query], [info(), response] if response else [reply({})]) as (batch, clock, _, _):
+                self.assertEqual(batch.run(clock.advance)["status"], "validation-failed")
+                receipt = batch.store.receipt(batch.ledger.latest_id())
+                self.assertEqual(receipt["result"]["reason"], reason)
+                self.assertNotIn("quarantine_sha256", receipt)
+                self.assertNotIn("payload_sha256", receipt)
+                self.assertFalse((batch.store.root / "quarantine").exists())
+
+    def test_five_attempt_transition_retains_prefix_and_retries_only_failed_slot(self):
+        queries = [Query(DIRECTORY, 2017), Query(DIRECTORY, 2020), Query(DIRECTORY, 2023), FAILED_QUERY]
+        row = {"season": 2023, "gameId": 13, "teamId": 1, "opponentId": 2, "startDate": "2023-03-04T03:00:00Z",
+               "team": "A", "opponent": "B", "gameMinutes": None, "isHome": True, "players": []}
+        mixed = reply([row, row | {"gameId": 12}])
+        replies = [info(), *(reply(directory(q.season)) for q in queries[:3]), mixed, mixed, info(remaining=499995)]
+        with self.scenario(queries, replies, max_attempts=7, sentinels=[0, 1, 2, 3]) as (batch, clock, targets, old):
+            db = batch.ledger.db
+            db.execute("INSERT INTO requests VALUES (488,'2026-12','S07.P02','/info','{}',0,'2026-12-15T00:00:00Z','{}')")
+            batch.code = ORIGINAL_CODE
+            process = batch.process
+
+            def legacy(query, *args):
+                if query == FAILED_QUERY:
+                    return validation_failure(), None, None
+                return process(query, *args)
+
+            with patch.object(batch, "process", legacy):
+                self.assertEqual(batch.run(clock.advance)["status"], "validation-failed")
+            self.assertTrue(batch.ledger.transition_ready(expected_incident="historical-validation"))
+            original = [batch.store.receipt_path(i).read_bytes() for i in range(489, 494)]
+            old_pin = digest([old, ORIGINAL_CODE])
+            batch.archive = {old_pin: old}.get
+            batch.code = "c"*64
+            batch.schedule = {"plan_sha256": batch.pin,
+                              "nonfinal": {"2023/13": ["2023-03-04T03:00:00.000000+00:00", 1, 2, "postponed"]}}
+            clock.advance(6*3600)
+            successor = old | {"previous_approval": old_pin, "not_before": stamp(clock.now),
+                               "expires": stamp(clock.now + timedelta(hours=6)),
+                               "prefix_sha256": batch.original_prefix(old_pin), "schedule_sha256": digest(batch.schedule)}
+            batch.approval = lambda: successor
+            with self.assertRaisesRegex(Rejected, "latched incident"):
+                batch.run(clock.advance)
+            # Simulate an independently resolved incident in this disposable fixture only.
+            db.execute("UPDATE prospective_control SET incident=NULL")
+            for change in ({"prefix_sha256": "0"*64}, {"schedule_sha256": "0"*64}, {"max_attempts": 8},
+                           {"previous_approval": "0"*64}, {"not_before": old["not_before"]}):
+                batch.approval = lambda: successor | change
+                with self.assertRaises(Rejected):
+                    batch.run(clock.advance)
+                self.assertEqual(len(targets), 5)
+            batch.approval = lambda: successor
+            self.assertEqual(batch.run(clock.advance)["status"], "complete")
+            self.assertEqual(batch.issued(), 7)
+            self.assertEqual(targets[5:], [FAILED_QUERY.target, "/info"])
+            self.assertEqual([batch.store.receipt_path(i).read_bytes() for i in range(489, 494)], original)
+            self.assertEqual(batch.audit(successor, batch.archive)["dispositions"],
+                             {"verified": 2, "captured": 4, "validation-failed": 1})
+            _, receipt, rows = list(records(batch))[-1]
+            self.assertEqual(receipt["result"]["source_ordinals"], [1])
+            self.assertEqual([r["gameId"] for r in rows], [12])
+            self.assertEqual(len(batch.ledger.attempts(batch.slot(FAILED_QUERY))), 2)
+
+    def test_quarantine_crash_reconciles_without_resend(self):
+        query = Query("/ratings/history", 2017, "2017-01-02")
+        malformed = reply([{"season": 2017, "date": query.start}], remaining="499999")
+        with self.scenario([query], [info(), malformed]) as (batch, clock, targets, _):
+            finish = batch.ledger.finish
+
+            def crash(attempt, result, balance):
+                if result.get("incident"):
+                    raise OSError("Interrupted after quarantine receipt")
+                finish(attempt, result, balance)
+
+            with patch.object(batch.ledger, "finish", crash), self.assertRaises(OSError):
+                batch.run(clock.advance)
+            self.assertEqual(len(batch.ledger.unresolved()), 1)
+            with self.assertRaisesRegex(Rejected, "latched incident"):
+                batch.run(clock.advance)
+            self.assertTrue(batch.ledger.transition_ready(expected_incident="historical-validation"))
+            self.assertEqual(targets, ["/info", query.target])
+            self.assertEqual(list(records(batch)), [])
+
+    def test_schedule_build_requires_pins_and_exact_final_population(self):
+        from scripts.prospective.historical_schedule import nonfinal_schedule
+
+        data = scope()
+        data["season_inventory"]["2017"]["missing_player_box_sides"] = [[12, 1]]
+        data["historical_plan_sha256"] = sha256(b"{}").hexdigest()
+        plan = inventory(data, "a"*64)
+        games = [{"season": y, "id": 12, "status": "final", "startDate": f"{y}-01-02T03:00:00Z"}
+                 for y in range(2017, 2026)]
+        extra = games[0] | {"id": 13, "status": "postponed", "homeTeamId": 1, "awayTeamId": 2}
+        with patch("scripts.prospective.historical_schedule.reference_rows", return_value=games + [extra]):
+            result = nonfinal_schedule(None, b"{}", data, plan)
+            self.assertEqual(set(result["nonfinal"]), {"2017/13"})
+            with self.assertRaises(Rejected):
+                nonfinal_schedule(None, b"[]", data, plan)
+        for changed in (games[1:], games + [extra, extra | {"homeTeamId": 3}], games + [extra | {"id": 12}]):
+            with patch("scripts.prospective.historical_schedule.reference_rows", return_value=changed):
+                with self.assertRaises(Rejected):
+                    nonfinal_schedule(None, b"{}", data, plan)

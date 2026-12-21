@@ -7,19 +7,28 @@ from hashlib import sha256
 
 from scripts.cbbd_cache import canonical_json
 from scripts.prospective.configuration import exact_fields
-from scripts.prospective.contracts import Rejected, decode_json, digest, integer, parse_stamp, stamp
+from scripts.prospective.contracts import Rejected, ScopedSchemaViolation, ScopeViolation, decode_json, digest, integer, parse_stamp, stamp
 from scripts.prospective.dispatcher import ATTEMPT_SECONDS, CONCURRENT, TRANSIENT_STATUS, bounded_body, storage_room
-from scripts.prospective.filesystem import immutable_write, private_bytes, private_directory, private_root
+from scripts.prospective.filesystem import immutable_write, private_bytes, private_directory, private_root, sync_directory
 from scripts.prospective.historical_plan import (
-    AccountQuery, CURRENT_FLOOR, DIRECTORY, HEX, MAX_ATTEMPTS, MAX_DEPTH, PARTITION, ROSTER, WORKSPACE_BYTES, Query, read_plan,
-    validate_response,
+    AccountQuery, CURRENT_FLOOR, HEX, MAX_ATTEMPTS, MAX_DEPTH, PARTITION, ROSTER, WORKSPACE_BYTES, Query, read_plan,
+    HistoricalScopeViolation, day_window, projection_metadata, validate_response, verify_projection,
 )
 from scripts.prospective.ledger import Budget, LeaseUnavailable, QuotaMismatch, SHARED_LIMIT
+from scripts.prospective.store import QUARANTINE_LIMIT
 from scripts.prospective.transport import ResponseTooLarge
 from scripts.s05r_preflight import checked_account, check_remaining_header
 
+ORIGINAL_CODE = "c9017df7c35c57d26b8e920637d5edcb63dce0ba792780b795e465ef12165ebd"
+RECOVERY_PINS = ("schedule_sha256", "prefix_sha256")
+FAILED_QUERY = day_window("/games/players", 2023, "2023-03-04")
 RETRY = {"temporary-http", "temporary-transport"}
 DONE = {"captured", "split", "verified"}
+
+
+def validation_failure(reason=None):
+    result = {"outcome": "validation-failed", "incident": "historical-validation"}
+    return result | {"reason": reason} if reason else result
 
 
 def approval_budget(approval, plan, now):
@@ -27,6 +36,10 @@ def approval_budget(approval, plan, now):
               "max_attempts", "workspace_bytes", "current_season_reserve", "budget")
     if isinstance(approval, dict) and "previous_approval" in approval:
         fields += ("previous_approval",)
+        if "schedule_sha256" in approval:
+            fields += RECOVERY_PINS
+            if not all(isinstance(approval.get(k), str) and HEX.fullmatch(approval[k]) for k in RECOVERY_PINS):
+                raise Rejected("Historical transition requires schedule and attempt evidence.")
         if not isinstance(approval["previous_approval"], str) or not HEX.fullmatch(approval["previous_approval"]):
             raise Rejected("Invalid archived historical approval pin.")
     exact_fields(approval, fields)
@@ -62,6 +75,12 @@ def approval_chain(approval, plan, code, archive):
         if previous_pin is None:
             return chain
         previous = archive(previous_pin)
+        if previous and "schedule_sha256" in approval and "schedule_sha256" not in previous:
+            if "previous_approval" in previous or code == ORIGINAL_CODE:
+                raise Rejected("Expected one original historical approval before correction.")
+            code = ORIGINAL_CODE
+        elif previous and any(previous.get(key) != approval.get(key) for key in RECOVERY_PINS):
+            raise Rejected("Historical renewal cannot change recovery evidence.")
         if (not previous or digest([previous, code]) != previous_pin
                 or parse_stamp(previous["expires"]) > start
                 or any(previous[key] != approval[key] for key in
@@ -92,10 +111,10 @@ class HistoricalStore:
         except FileNotFoundError:
             return None
 
-    def body(self, pin):
+    def body(self, pin, *, quarantine=False):
         if not isinstance(pin, str) or len(pin) != 64 or any(c not in "0123456789abcdef" for c in pin):
             raise Rejected("Invalid historical object address.")
-        body = private_bytes(self.root / "objects" / pin)
+        body = private_bytes(self.root / ("quarantine" if quarantine else "objects") / pin)
         if sha256(body).hexdigest() != pin:
             raise Rejected("Historical payload hash did not verify.")
         return body
@@ -103,15 +122,29 @@ class HistoricalStore:
     def persist(self, attempt, evidence, body=None):
         if body is not None:
             pin = sha256(body).hexdigest()
-            immutable_write(self.root / "objects" / pin, body)
-            evidence = evidence | {"payload_sha256": pin, "bytes": len(body)}
+            result = evidence["result"]
+            if result["outcome"] == "validation-failed":
+                if result.get("reason") != "endpoint-schema" or evidence["route"] == "/info":
+                    raise Rejected("Unproven response cannot be retained.")
+                directory = self.root / "quarantine"
+                private_directory(directory)
+                sync_directory(self.root)
+                used = sum(path.lstat().st_size for path in directory.iterdir())
+                if used + len(body) <= QUARANTINE_LIMIT:
+                    immutable_write(directory / pin, body)
+                    evidence = evidence | {"quarantine_sha256": pin, "bytes": len(body), "available_by": None}
+                else:
+                    evidence = evidence | {"result": result | {"retention": "quarantine-cap"}}
+            else:
+                immutable_write(self.root / "objects" / pin, body)
+                evidence = evidence | {"payload_sha256": pin, "bytes": len(body)}
         immutable_write(self.receipt_path(attempt), canonical_json(evidence).encode())
         return evidence
 
 
 class Batch:
     def __init__(self, ledger, store, plan, scope, approval, clock, transport, *,
-                 execution_code_sha256=None, archive=lambda _: None):
+                 execution_code_sha256=None, archive=lambda _: None, schedule=None):
         self.archive = archive
         self.queries, self.sentinels = read_plan(plan)
         if digest(scope) != plan["scope_sha256"]:
@@ -124,6 +157,15 @@ class Batch:
         self.clock, self.approval, self.transport = clock, approval, transport
         self.code = execution_code_sha256
         self.contract = plan["contract_sha256"]
+        self.schedule = schedule
+        if schedule is not None and schedule["plan_sha256"] != self.pin:
+            raise Rejected("Supplement belongs to another historical plan.")
+
+    def validate(self, query, document, schedule_pin):
+        if schedule_pin is not None and (self.schedule is None or digest(self.schedule) != schedule_pin):
+            raise Rejected("Historical supplemental schedule pin mismatch.")
+        return validate_response(query, document, self.scope,
+                                 nonfinal=self.schedule["nonfinal"] if schedule_pin else None)
 
     def check(self):
         reading = self.clock()
@@ -156,33 +198,55 @@ class Batch:
 
     def verify_staged(self, attempt, receipt):
         result = receipt["result"]
+        evidence, = self.ledger.db.execute(
+            "SELECT r.evidence FROM prospective_attempts a JOIN prospective_reservations r "
+            "ON r.id=a.reservation_id WHERE a.request_id=?", (attempt,),
+        ).fetchone()
+        reservation = decode_json(evidence)
+        approval = self.authorizations[reservation["historical_approval"]]
+        code = self.approved_code(reservation["historical_approval"])
         ledger_route, encoded = self.ledger.db.execute(
             "SELECT endpoint,params_json FROM requests WHERE id=?", (attempt,),
         ).fetchone()
-        if (receipt["attempt"] != attempt or receipt["partition"] != PARTITION
+        if (reservation.get("historical_batch") != self.pin
+                or receipt["attempt"] != attempt or receipt["partition"] != PARTITION
                 or receipt["contract_sha256"] != self.contract
-                or receipt["execution_code_sha256"] != self.code
+                or receipt["execution_code_sha256"] != code or reservation.get("execution_code_sha256") != code
+                or receipt.get("schedule_sha256") != approval.get("schedule_sha256")
                 or receipt["route"] != ledger_route or receipt["params"] != decode_json(encoded)):
             raise Rejected("Unresolved receipt has inconsistent acquisition provenance.")
         if ledger_route != "/info":
             query = Query(**receipt["query"])
             if query.target != receipt["target"] or self.slot(query) != receipt["slot"]:
                 raise Rejected("Unresolved receipt does not match its development query.")
-        if "payload_sha256" in receipt:
+        elif receipt["query"] is not None or receipt["target"] != "/info" or receipt["params"] != {}:
+            raise Rejected("Invalid historical probe provenance.")
+        if "quarantine_sha256" in receipt:
+            if (ledger_route == "/info" or "payload_sha256" in receipt or "payload_sha256" in result
+                    or result["outcome"] != "validation-failed" or result["incident"] != "historical-validation"
+                    or result["reason"] != "endpoint-schema" or receipt["available_by"] is not None):
+                raise Rejected("Invalid quarantine disposition.")
+            body = self.store.body(receipt["quarantine_sha256"], quarantine=True)
+            if len(body) != receipt["bytes"]:
+                raise Rejected("Quarantine byte count differs.")
+            try:
+                self.validate(query, decode_json(body), receipt.get("schedule_sha256"))
+            except ScopedSchemaViolation:
+                pass
+            else:
+                raise Rejected("Historical quarantine rejection did not reproduce.")
+        elif "payload_sha256" in receipt:
             if ledger_route == "/info":
                 raise Rejected("An account observation must have no retained raw body.")
             body = self.store.body(receipt["payload_sha256"])
-            rows, saturated = validate_response(query, decode_json(body), self.scope)
+            document = decode_json(body)
+            rows, saturated = self.validate(query, document, receipt.get("schedule_sha256"))
+            verify_projection(query, result, document, rows)
             if (result.get("payload_sha256") != receipt["payload_sha256"] or len(body) != receipt["bytes"]
                     or len(rows) != result["rows"] or saturated != (result["outcome"] != "captured")):
                 raise Rejected("Unresolved historical payload does not reproduce the receipt.")
         elif result["outcome"] == "captured":
             raise Rejected("Unresolved historical capture has no durable payload.")
-        pin, = self.ledger.db.execute(
-            "SELECT json_extract(r.evidence,'$.historical_approval') FROM prospective_attempts a "
-            "JOIN prospective_reservations r ON r.id=a.reservation_id WHERE a.request_id=?", (attempt,),
-        ).fetchone()
-        approval = self.authorizations[pin]
         approval_budget(approval, self.plan, parse_stamp(receipt["started"]))
         if receipt["balance"] is not None:
             observed = parse_stamp(result["received"])
@@ -253,8 +317,8 @@ class Batch:
                 except QuotaMismatch as error:
                     result, balance, body = ({"outcome": "quota-mismatch", "incident": "historical-quota"} |
                                              error.evidence), None, None
-                except (ValueError, KeyError, TypeError):
-                    result, balance, body = {"outcome": "validation-failed", "incident": "historical-validation"}, None, None
+                except (ValueError, KeyError, TypeError, OverflowError):
+                    result, balance, body = validation_failure("transport-or-account"), None, None
             if result["outcome"] in RETRY:
                 ordinal = len(self.ledger.attempts(slot))
                 delay = max(2**ordinal * 15, getattr(response, "retry_after_seconds", 0))
@@ -267,6 +331,8 @@ class Batch:
                 "contract_sha256": self.contract, "execution_code_sha256": self.code,
                 "result": result, "balance": balance,
             }
+            if self.control.get("schedule_sha256"):
+                receipt["schedule_sha256"] = self.control["schedule_sha256"]
             self.finish(attempt, self.store.persist(attempt, receipt, body))
             return result["outcome"]
         finally:
@@ -306,9 +372,22 @@ class Batch:
             return {"outcome": "verified", "received": received, "account": account,
                     "reconciliation": proof, "http_status": 200}, balance, None
         proof = self.ledger.validate_provider_balance(budget, finished.now, attempt, balance, successful_metered=True)
-        document = decode_json(body)
-        rows, saturated = validate_response(query, document, self.scope)
-        metadata = {"conference_rows": len(document["conferences"])} if query.route == DIRECTORY else {}
+        observation = {"received": received, "http_status": 200, "reconciliation": proof}
+        try:
+            document = decode_json(body)
+        except Rejected:
+            return validation_failure("invalid-json") | observation, balance, None
+        try:
+            rows, saturated = self.validate(query, document, self.control.get("schedule_sha256"))
+        except ScopedSchemaViolation:
+            return validation_failure("endpoint-schema") | observation, balance, body
+        except HistoricalScopeViolation as error:
+            return validation_failure(error.reason) | observation, balance, None
+        except ScopeViolation:
+            return validation_failure("season-or-year") | observation, balance, None
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return validation_failure("invalid-envelope") | observation, balance, None
+        metadata = projection_metadata(query, document, rows)
         disposition = self.split_result(query, depth) if saturated else {"outcome": "captured"}
         return disposition | metadata | {"rows": len(rows), "received": received, "http_status": 200,
                               "payload_sha256": sha256(body).hexdigest(), "reconciliation": proof,
@@ -341,6 +420,9 @@ class Batch:
             return self.step(right, deadline, depth=depth+1) if status == "captured" else status
         if last and last["outcome"] in DONE:
             return last["outcome"]
+        if (len(history) == 1 and history[0][0] == 493 and query == FAILED_QUERY
+                and last["outcome"] == "validation-failed" and self.control.get("prefix_sha256")):
+            return self.request(query, slot, deadline, depth)
         if last and last["outcome"] not in RETRY:
             return "blocked"
         if last and len(history) >= 3:
@@ -408,6 +490,70 @@ class Batch:
                 return "tranche-paused"
             wait(2)
 
+    def approved_code(self, pin):
+        approval = self.authorizations[pin]
+        if digest([approval, self.code]) == pin:
+            return self.code
+        if digest([approval, ORIGINAL_CODE]) == pin:
+            return ORIGINAL_CODE
+        raise Rejected("Unknown historical software binding.")
+
+    def original_prefix(self, old_pin):
+        """Verify the original four successful observations and one bodyless failure."""
+        if (len(self.sentinels) < 4 or self.queries[self.sentinels[3]] != FAILED_QUERY
+                or self.approved_code(old_pin) != ORIGINAL_CODE):
+            raise Rejected("Unexpected historical validation incident plan.")
+        expected = [(AccountQuery(), "opening", "verified")]
+        expected.extend((self.queries[i], "data", "captured") for i in self.sentinels[:3])
+        expected.append((FAILED_QUERY, "data", "validation-failed"))
+        rows = self.ledger.db.execute(
+            "SELECT q.id,q.started_at_utc,q.result_json,a.slot,a.target,a.ordinal,r.evidence,r.manifest,q.metered "
+            "FROM requests q JOIN prospective_attempts a ON a.request_id=q.id "
+            "JOIN prospective_reservations r ON r.id=a.reservation_id "
+            "WHERE json_extract(r.evidence,'$.historical_batch')=? ORDER BY q.id", (self.pin,),
+        ).fetchall()
+        if len(rows) < 5 or rows[4][0] != 493:
+            raise Rejected("Original attempt prefix is missing.")
+        for index, row in enumerate(rows):
+            attempt, started, serialized, slot, target, ordinal, encoded, manifest, metered = row
+            evidence = decode_json(encoded)
+            pin = evidence["historical_approval"]
+            if ((pin == old_pin) != (index < 5) or manifest != self.pin or pin not in self.authorizations
+                    or evidence["execution_code_sha256"] != self.approved_code(pin)):
+                raise Rejected("Historical software transition boundary differs.")
+            if index >= 5:
+                continue
+            query, label, outcome = expected[index]
+            receipt = self.store.receipt(attempt)
+            if (not receipt or ordinal != 1 or slot != self.slot(query, label) or query.target != target
+                    or receipt["route"] != query.route or receipt["params"] != query.params
+                    or metered != int(index > 0) or receipt["result"]["outcome"] != outcome
+                    or (receipt["batch"], receipt["slot"], receipt["target"], receipt["started"])
+                    != (self.pin, slot, target, started)
+                    or decode_json(serialized) != receipt["result"] | {"receipt_sha256": digest(receipt)}
+                    or (outcome == "captured" and not integer(receipt["result"]["rows"]))
+                    or (index == 4 and (receipt["result"] != validation_failure()
+                                        or receipt["balance"] is not None or "payload_sha256" in receipt))):
+                raise Rejected("Original historical receipt did not verify.")
+            self.verify_staged(attempt, receipt)
+            self.verify_balance(attempt, receipt)
+        return digest(rows[:5])
+
+    def verify_balance(self, attempt, receipt):
+        recorded = self.ledger.db.execute(
+            "SELECT observed,remaining FROM prospective_balances WHERE request_id=?", (attempt,),
+        ).fetchone()
+        expected = None if receipt["balance"] is None else (receipt["result"]["received"], receipt["balance"])
+        if recorded != expected or (receipt["result"]["outcome"] == "verified" and expected is None):
+            raise Rejected("Historical audit found inconsistent quota evidence.")
+
+    def verify_transition(self, approval):
+        if "schedule_sha256" in approval:
+            old_pin = next(reversed(self.authorizations))
+            if (self.schedule is None or digest(self.schedule) != approval["schedule_sha256"]
+                    or self.original_prefix(old_pin) != approval["prefix_sha256"]):
+                raise Rejected("Historical recovery evidence differs from owner approval.")
+
     def run(self, wait, seconds=600):
         self.control = self.approval()
         self.authorization_pin = digest([self.control, self.code])
@@ -420,6 +566,7 @@ class Batch:
         self.authorizations = approval_chain(self.control, self.plan, self.code, self.archive)
         if any(pin not in self.authorizations for (pin,) in previously_approved):
             raise Rejected("The original bounded historical approval chain must cover every tranche.")
+        self.verify_transition(self.control)
         self.recover()
         self.tranche_start = self.issued()
         deadline = min(start.elapsed + seconds, start.elapsed + 600,
@@ -480,6 +627,7 @@ class Batch:
 
         self.ledger.verify_legacy_fence()
         self.authorizations = approval_chain(approval, self.plan, self.code, archive)
+        self.verify_transition(approval)
         if self.ledger.incident() or self.ledger.unresolved() or self.ledger.reservations_with_capacity(self.pin):
             raise Rejected("The shared ledger has an incident or unreconciled work.")
         if self.ledger.db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
@@ -494,7 +642,7 @@ class Batch:
         for attempt, started, route, serialized, slot, target, evidence_json in rows:
             result, evidence = decode_json(serialized), decode_json(evidence_json)
             pin = evidence.get("historical_approval")
-            if pin not in self.authorizations or evidence.get("execution_code_sha256") != self.code:
+            if pin not in self.authorizations or evidence.get("execution_code_sha256") != self.approved_code(pin):
                 raise Rejected("Historical attempt is missing admitted authorization or software evidence.")
             approval_budget(self.authorizations[pin], self.plan, parse_stamp(started))
             dispositions[result["outcome"]] += 1
@@ -506,15 +654,9 @@ class Batch:
                     != (self.pin, slot, target, started)):
                 raise Rejected("Historical audit found missing or mismatched receipt evidence.")
             self.verify_staged(attempt, receipt)
-            recorded = self.ledger.db.execute(
-                "SELECT observed,remaining FROM prospective_balances WHERE request_id=?", (attempt,),
-            ).fetchone()
-            if receipt["balance"] is None:
-                expected = None
-            else:
-                expected = receipt["result"]["received"], receipt["balance"]
-            if recorded != expected or (route == "/info" and result["outcome"] == "verified" and expected is None):
-                raise Rejected("Historical audit found inconsistent quota evidence.")
+            if result != receipt["result"] | {"receipt_sha256": digest(receipt)}:
+                raise Rejected("Historical ledger result differs from its receipt.")
+            self.verify_balance(attempt, receipt)
         attempts = self.issued()
         if attempts > approval["max_attempts"] or sum(dispositions.values()) != attempts:
             raise Rejected("Historical cumulative attempt ceiling failed verification.")

@@ -1,5 +1,7 @@
 # S07.P04 bounded historical acquisition
 
+**Batch 1 is stopped.** Follow the [incident review and bounded recovery gates](CBBD_HISTORICAL_VALIDATION.md) for the existing installation. Keep its approval history and all five starts. The fresh installation and ordinary renewal steps below cannot recover attempt 493.
+
 The owner accepted the acquisition design at `98a9aa4fa1dc3ba10e2dc895dad221d47812e816`. This checkpoint implements the first batch offline. An authenticated run requires a separately authorized deployment and a single active batch approval.
 
 ## First batch

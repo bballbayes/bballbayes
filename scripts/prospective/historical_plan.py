@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 import re
 from urllib.parse import urlencode
 
-from scripts.prospective.contracts import Rejected, ScopeViolation, UTC, digest, integer, parse_stamp, stamp
+from scripts.prospective.contracts import Rejected, ScopedSchemaViolation, ScopeViolation, UTC, digest, integer, parse_stamp, stamp
 from scripts.prospective.configuration import exact_fields
 from scripts.prospective.contracts import CLASS_ROUTES, RATINGS, ROSTER, WINDOW_CAPS
 from scripts.prospective.schemas import check_rows
@@ -157,42 +157,93 @@ def inventory(scope, contract_sha256):
     return document
 
 
-def validate_response(query, document, scope):
+class HistoricalScopeViolation(ScopeViolation):
+    def __init__(self, reason):
+        super().__init__("Historical game side escapes the positive schedule or window.")
+        self.reason = reason
+
+
+def final_side(row, games, begin, end, nonfinal):
+    if not integer(row.get("gameId")) or not integer(row.get("teamId")):
+        raise HistoricalScopeViolation("invalid-side-id")
+    try:
+        tip = parse_stamp(row.get("startDate"))
+    except (ValueError, OverflowError):
+        raise HistoricalScopeViolation("invalid-utc-tip") from None
+    if not begin <= tip < end:
+        raise HistoricalScopeViolation("outside-window")
+    game_id = str(row["gameId"])
+    if game_id in games:
+        if games[game_id] != tip.date().isoformat():
+            raise HistoricalScopeViolation("final-date-mismatch")
+        return True
+    entry = nonfinal.get(f"{row['season']}/{game_id}")
+    if entry is None:
+        raise HistoricalScopeViolation("game-outside-positive-schedule")
+    expected, home, away, status = entry
+    if (expected != stamp(tip) or status not in ("scheduled", "postponed", "cancelled")
+            or not integer(home) or not integer(away) or home == away
+            or not integer(row.get("opponentId")) or type(row.get("isHome")) is not bool
+            or (row["teamId"], row["opponentId"]) != ((home, away) if row["isHome"] else (away, home))):
+        raise HistoricalScopeViolation("nonfinal-side-mismatch")
+    return False
+
+
+def validate_response(query, document, scope, *, nonfinal=None):
     """Validate explicit scope before retaining any provider payload."""
     if query.route == DIRECTORY:
-        if not isinstance(document, dict) or document.get("season") != query.season:
+        if (not isinstance(document, dict) or type(document.get("season")) is not int
+                or document["season"] != query.season):
             raise ScopeViolation("Directory season is absent or outside the request.")
+        if set(document) != {"season", "seasonLabel", "teams", "conferences"}:
+            raise Rejected("Unexpected directory envelope.")
         if not all(isinstance(document.get(field), list) and all(isinstance(row, dict) for row in document[field])
                    for field in ("teams", "conferences")):
             raise Rejected("Historical directory shape did not verify.")
+        if any("season" in row or "year" in row for key in ("teams", "conferences") for row in document[key]):
+            raise ScopeViolation("Unexpected nested season in directory.")
         if not isinstance(document.get("seasonLabel"), str):
-            raise Rejected("Historical directory season label is invalid.")
+            raise ScopedSchemaViolation("Historical directory season label is invalid.")
         names = ("sourceId", "mascot", "abbreviation", "displayName", "shortDisplayName")
         for row in document["teams"]:
             exact_fields(row, ("id", "school", "conferenceId", *names))
             if (not integer(row["id"]) or not integer(row["conferenceId"], 0)
                     or not isinstance(row["school"], str)
                     or any(row[key] is not None and not isinstance(row[key], str) for key in names)):
-                raise Rejected("Historical directory team shape did not verify.")
+                raise ScopedSchemaViolation("Historical directory team shape did not verify.")
         for row in document["conferences"]:
             exact_fields(row, ("id", "name", "abbreviation"))
             if not integer(row["id"], 0) or not all(isinstance(row[key], str) for key in ("name", "abbreviation")):
-                raise Rejected("Historical directory conference shape did not verify.")
+                raise ScopedSchemaViolation("Historical directory conference shape did not verify.")
         return document["teams"], False
     if not isinstance(document, list) or not all(isinstance(row, dict) for row in document):
         raise Rejected("Historical endpoint requires an array of records.")
     field = "year" if query.route in CLASS_ROUTES else "season"
     if any(type(row.get(field)) is not int or row[field] != query.season for row in document):
         raise ScopeViolation("Historical response included unapproved or unproven season data.")
-    games = scope["season_inventory"][str(query.season)]["provider_proxy_final_dates"]
+    rows = document
     if query.route in WINDOW_ROUTES:
+        games = scope["season_inventory"][str(query.season)]["provider_proxy_final_dates"]
         begin, end = parse_stamp(query.start), parse_stamp(query.stop)
-        for row in document:
-            tip = parse_stamp(row["startDate"])
-            if (not integer(row.get("gameId")) or not integer(row.get("teamId"))
-                    or games.get(str(row["gameId"])) != tip.date().isoformat() or not begin <= tip < end):
-                raise ScopeViolation("Historical game side escapes the positive schedule or window.")
+        # Prove the entire envelope before schema quarantine. Only finals count.
+        rows = [row for row in document if final_side(row, games, begin, end, nonfinal or {})]
     if query.route == RATINGS and any(row.get("date") != query.start for row in document):
-        raise ScopeViolation("Ratings response date differs from the pinned date.")
+        raise HistoricalScopeViolation("ratings-date-mismatch")
     check_rows(query.route, document)
-    return document, len(document) >= WINDOW_CAPS.get(query.route, float("inf"))
+    return rows, len(document) >= WINDOW_CAPS.get(query.route, float("inf"))
+
+
+def projection_metadata(query, document, rows):
+    if query.route == DIRECTORY:
+        return {"conference_rows": len(document["conferences"])}
+    if query.route in WINDOW_ROUTES and len(document) != len(rows):
+        positions = {id(row): i for i, row in enumerate(document)}
+        return {"excluded_nonfinal": len(document) - len(rows),
+                "source_ordinals": [positions[id(row)] for row in rows]}
+    return {}
+
+
+def verify_projection(query, result, document, rows):
+    keys = ("conference_rows", "excluded_nonfinal", "source_ordinals")
+    if {k: result[k] for k in keys if k in result} != projection_metadata(query, document, rows):
+        raise Rejected("Historical projection does not reproduce the original receipt.")

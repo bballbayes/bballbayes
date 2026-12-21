@@ -562,3 +562,23 @@ Run the isolated offline checks with
 `env -u CBBD_API_KEY python3 -m unittest discover -s tests -p test_historical_acquisition.py -v`
 and the full suite with `env -u CBBD_API_KEY python3 tools/check.py`.
 The [batch runbook](docs/CBBD_HISTORICAL_BATCH_EXECUTION.md) gives the private preparation command, scope, approval inputs, progress report and DuckDB/Parquet export.
+
+### Batch 1 validation replay
+
+From the reviewed checkout, set `inventory`, `plan`, `contract`, `cache`, `historical` and `pilot` to the absolute private paths for the gap inventory, original Batch 1 plan, archived OpenAPI JSON, reference SQLite cache, original historical workspace and quiesced pilot directory. This offline comparison requires the original installed validator. It creates a private supplement for review and no execution approval. Use the verified local [DuckDB environment](docs/CBBD_HISTORICAL_BATCH_EXECUTION.md#duckdb-release-check) for regression tests.
+
+```bash
+set -euo pipefail
+umask 077
+workspace="$(mktemp -d "$HOME/.local/share/bballbayes/experiments/s07-validation.XXXXXXXX")"
+env -u CBBD_API_KEY python3 -IB tools/replay_historical_validation.py \
+  --inventory "$inventory" --plan "$plan" --contract "$contract" --cache "$cache" \
+  --historical "$historical" --pilot "$pilot" --workspace "$workspace"
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
+  "$venv/bin/python" -m unittest test_historical_acquisition -v
+env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
+python3 -IB tools/historical_acquisition.py fingerprint
+git diff --check
+```
+
+See the [incident report and owner gates](docs/CBBD_HISTORICAL_VALIDATION.md) before any transition. The existing installation and ledger must be preserved.
