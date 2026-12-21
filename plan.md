@@ -157,7 +157,7 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 ### S07.P04 — Historical live acceptance and expansion
 
-**Blocked at historical validation.** The owner reported a stop on the fifth start. Preserve the open incident, three captures and original approval. Review the [offline diagnosis and recovery gates](docs/CBBD_HISTORICAL_VALIDATION.md) before any separate software transition, incident disposition or renewed execution approval.
+**Blocked at historical validation.** The owner reported a stop on the fifth start. Preserve the open incident, three captures and original approval. The owner reported review of the [offline correction](docs/CBBD_HISTORICAL_VALIDATION.md). Follow the [separate operator gates](docs/CBBD_RECOVERY_493.md) for any authorized software transition, incident disposition or renewed execution approval.
 
 **Dependencies.** Independently reviewed first-batch checkpoint, owner deployment and one bounded acquisition approval. The offline scope and Parquet release verification are recorded in [completed work](completed.md#s07p04--verify-parquet-and-prepare-deployment).
 

@@ -582,3 +582,17 @@ git diff --check
 ```
 
 See the [incident report and owner gates](docs/CBBD_HISTORICAL_VALIDATION.md) before any transition. The existing installation and ledger must be preserved.
+
+### Attempt 493 operator procedures
+
+The [offline installation, review, resolution and activation gates](docs/CBBD_RECOVERY_493.md) use the reviewed application at `4da0a74723bdb490d9f2bed23cd629b8e7accc39`. The private workstation runbook contains the complete Bash block with absolute paths and frozen digests. The maintenance sources stay outside the reviewed application. For offline checks only, use the verified DuckDB environment from the [batch runbook](docs/CBBD_HISTORICAL_BATCH_EXECUTION.md#duckdb-release-check).
+
+```bash
+bash -n deploy/historical/install-493.sh
+bash -n deploy/historical/gates-493.sh
+git archive --format=tar 4da0a74723bdb490d9f2bed23cd629b8e7accc39 | sha256sum
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
+  "$venv/bin/python" -m unittest test_historical_493 test_historical_acquisition -v
+env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
+git diff --check
+```
