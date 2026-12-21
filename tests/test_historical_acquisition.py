@@ -15,9 +15,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from scripts.cbbd_cache import canonical_json
 from scripts.prospective.contracts import Rejected, digest, stamp
 from scripts.prospective.dispatcher import FixtureResponse
-from scripts.prospective.historical_engine import Batch, HistoricalStore, approval_budget
+from scripts.prospective.historical_engine import Batch, HistoricalStore, approval_budget, approval_chain
 from scripts.prospective.historical_plan import (
     CURRENT_FLOOR, DIRECTORY, FIRST_BATCH, PARTITION, WORKSPACE_BYTES, Query, day_window, inventory, validate_response,
 )
@@ -29,7 +30,7 @@ from test_prospective_acquisition import MANIFEST, NOW, FakeClock, Scenario, gam
 
 
 def directory(season):
-    return {"season": season, "seasonLabel": str(season), "conferences": [], "teams": [{
+    return {"season": season, "seasonLabel": str(season), "conferences": [{"id": 1, "abbreviation": "SX", "name": "Synthetic Conference"}], "teams": [{
         "id": 1, "school": "Synthetic College", "sourceId": None, "mascot": None,
         "abbreviation": None, "displayName": None, "shortDisplayName": None, "conferenceId": 0,
     }]}
@@ -52,7 +53,7 @@ class HistoricalTest(unittest.TestCase):
                 "contract_sha256": "b"*64, "queries": [asdict(query) for query in queries], "sentinels": [0]}
         clock, targets = FakeClock(), []
         approval = {"plan_sha256": digest(plan), "not_before": stamp(NOW - timedelta(minutes=2)),
-                    "expires": stamp(NOW + timedelta(days=4)), "enabled": True, "additional_cost_usd": 0,
+                    "expires": stamp(NOW + timedelta(hours=6) - timedelta(minutes=2)), "enabled": True, "additional_cost_usd": 0,
                     "max_attempts": max_attempts, "workspace_bytes": WORKSPACE_BYTES,
                     "current_season_reserve": CURRENT_FLOOR,
                     "budget": {"nonledger_attempts": 0, "outside_project": 0, "outside_metered": 0}}
@@ -104,7 +105,7 @@ class HistoricalTest(unittest.TestCase):
             self.assertEqual(targets, ["/info", queries[0].target, queries[0].target, queries[1].target, "/info"])
             self.assertEqual(batch.ledger.month_counts("2027-01"), (5, 5))
             self.assertEqual(Ledger(batch.ledger.db).month_counts("2027-01"), (5, 0))
-            clock.advance(2 * 86400)
+            clock.advance(120)
             self.assertEqual(batch.run(clock.advance)["attempts"], 5)
             self.assertEqual(len(list(records(batch))), 2)
             receipt = next(batch.leaf_receipts(queries[0]))
@@ -150,6 +151,106 @@ class HistoricalTest(unittest.TestCase):
             with self.assertRaisesRegex(Rejected, "original bounded historical approval"):
                 batch.run(clock.advance)
             self.assertEqual(targets, ["/info"])
+
+    def test_renewal_reconciles_old_staged_receipt_and_retains_starts(self):
+        query = Query(DIRECTORY, 2017)
+        responses = [info(), reply(directory(2017), remaining="499999"), info(remaining=499999)]
+        with self.scenario([query], responses, max_attempts=3) as (batch, clock, targets, approval):
+            finish = batch.ledger.finish
+
+            def crash_after_capture(attempt, result, balance):
+                if result["outcome"] == "captured":
+                    raise OSError("fixture interruption")
+                finish(attempt, result, balance)
+
+            with patch.object(batch.ledger, "finish", crash_after_capture), self.assertRaises(OSError):
+                batch.run(clock.advance)
+            attempt = batch.ledger.unresolved()[0][0]
+            original_bytes = batch.store.receipt_path(attempt).read_bytes()
+            first_pin = digest([approval, batch.code])
+            archived = {first_pin: approval.copy()}
+            batch.archive = archived.get
+            renewal = approval | {"previous_approval": first_pin, "not_before": stamp(NOW + timedelta(hours=1)),
+                                  "expires": stamp(NOW + timedelta(hours=7))}
+            with self.assertRaises(Rejected):
+                approval_chain(renewal, batch.plan, batch.code, batch.archive)
+            clock.advance(6 * 3600)
+            renewal |= {"not_before": stamp(clock.now), "expires": stamp(clock.now + timedelta(hours=6))}
+            for changes in ({"max_attempts": 4}, {"plan_sha256": "f"*64}, {"previous_approval": "f"*64}):
+                with self.assertRaises(Rejected):
+                    approval_chain(renewal | changes, batch.plan, batch.code, batch.archive)
+            batch.approval = lambda: renewal
+            self.assertEqual(batch.run(clock.advance)["status"], "complete")
+            self.assertEqual(batch.issued(), 3)
+            self.assertEqual(batch.store.receipt_path(attempt).read_bytes(), original_bytes)
+            self.assertEqual(batch.audit(renewal, batch.archive)["status"], "audit-pass")
+            self.assertEqual(targets, ["/info", query.target, "/info"])
+
+    def test_renewal_across_billing_month_preserves_cumulative_cap(self):
+        query = Query(DIRECTORY, 2017)
+        end_of_month = NOW.replace(day=31, hour=20)
+        next_month = end_of_month + timedelta(hours=5)
+        with self.scenario([query], [info(end_of_month), info(next_month)], max_attempts=2) as (
+                batch, clock, targets, approval):
+            clock.now = end_of_month
+            approval.update(not_before=stamp(end_of_month), expires=stamp(end_of_month + timedelta(hours=2)))
+            self.assertEqual(batch.run(clock.advance, seconds=2)["status"], "tranche-paused")
+            pin = digest([approval, batch.code])
+            batch.archive = {pin: approval}.get
+            renewal = approval | {"previous_approval": pin, "not_before": stamp(next_month),
+                                  "expires": stamp(next_month + timedelta(hours=6))}
+            batch.approval = lambda: renewal
+            clock.now = next_month
+            self.assertEqual(batch.run(clock.advance)["status"], "budget-paused")
+            self.assertEqual(batch.issued(), 2)
+            self.assertEqual(targets, ["/info", "/info"])
+
+    def test_refresh_retries_and_repeated_expiry_within_one_utc_date(self):
+        query = Query(DIRECTORY, 2017)
+        responses = [info(), FixtureResponse(503), info(), info(),
+                     reply(directory(2017), remaining="499999"), info(remaining=499999)]
+        with patch("scripts.prospective.ledger.LEASE_WINDOW", timedelta(seconds=5)):
+            with self.scenario([query], responses) as (batch, clock, targets, _):
+                self.assertEqual(batch.run(clock.advance, seconds=2)["status"], "tranche-paused")
+                clock.advance(8)
+                self.assertEqual(batch.run(clock.advance, seconds=8)["status"], "tranche-paused")
+                clock.advance(32)
+                self.assertEqual(batch.run(clock.advance, seconds=2)["status"], "tranche-paused")
+                clock.advance(8)
+                self.assertEqual(batch.run(clock.advance)["status"], "complete")
+                probes = batch.ledger.db.execute(
+                    "SELECT a.slot,a.ordinal FROM prospective_attempts a JOIN requests r ON r.id=a.request_id "
+                    "WHERE r.endpoint='/info' ORDER BY r.id").fetchall()
+                self.assertEqual(probes[1][0], probes[2][0])
+                self.assertEqual((probes[1][1], probes[2][1]), (1, 2))
+                self.assertNotEqual(probes[2][0], probes[3][0])
+                self.assertEqual(clock.now.date(), NOW.date())
+                self.assertEqual(targets, ["/info"] * 4 + [query.target, "/info"])
+
+    def test_split_child_is_revalidated_against_child_window(self):
+        query = day_window("/games/players", 2017, "2017-01-02")
+        row = {"gameId": 12, "teamId": 1, "season": 2017, "startDate": "2017-01-02T04:00:00Z",
+               "team": "Synthetic", "opponent": "Other", "gameMinutes": 40, "isHome": True, "players": []}
+        responses = [info(), ResponseTooLarge(), reply([row]), reply([]), info(remaining=499997)]
+        with self.scenario([query], responses) as (batch, clock, _, _):
+            self.assertEqual(batch.run(clock.advance)["status"], "complete")
+            observations = list(records(batch))
+            self.assertEqual([q for q, _, _ in observations], list(query.split()))
+            _, receipt, _ = observations[0]
+            body = reply([row | {"startDate": "2017-01-02T13:00:00Z"}]).chunks[0]
+            payload = sha256(body).hexdigest()
+            receipt |= {"payload_sha256": payload, "bytes": len(body)}
+            receipt["result"]["payload_sha256"] = payload
+            (batch.store.root / "objects" / payload).write_bytes(body)
+            (batch.store.root / "objects" / payload).chmod(0o400)
+            receipt_path = batch.store.receipt_path(receipt["attempt"])
+            receipt_path.chmod(0o600)
+            receipt_path.write_bytes(canonical_json(receipt).encode())
+            new_result = receipt["result"] | {"receipt_sha256": digest(receipt)}
+            batch.ledger.db.execute("UPDATE requests SET result_json=? WHERE id=?",
+                                    (canonical_json(new_result), receipt["attempt"]))
+            with self.assertRaisesRegex(Rejected, "escapes the positive schedule or window"):
+                list(records(batch))
 
     def test_split_and_content_deduplication(self):
         query = day_window("/games/teams", 2017, "2017-01-02")
@@ -206,6 +307,25 @@ class HistoricalTest(unittest.TestCase):
                 self.assertEqual((year, route, len(rows)), (2027, "/games", 1))
                 self.assertEqual(available, receipt["available_by"])
                 self.assertEqual(observed, receipt["received"])
+
+    def test_original_lock_prevents_competing_dispatch_and_audit(self):
+        from tools.historical_acquisition import locked_read
+
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp) / "ledger"
+            with account_session(directory) as ledger:
+                ledger.fence()
+                lock = (directory / "pilot.lock").stat()
+                original = (lock.st_dev, lock.st_ino)
+                with self.assertRaises(BlockingIOError), account_session(directory, allow_migration=False):
+                    self.fail("A competing dispatcher acquired the shared lock.")
+                with self.assertRaises(BlockingIOError), locked_read(directory, original):
+                    self.fail("The audit took the shared lock during dispatch.")
+            with locked_read(directory, original) as source:
+                Ledger(source).verify_legacy_fence()
+                self.assertEqual(Ledger(source).month_counts("2027-01"), (0, 0))
+            with self.assertRaisesRegex(Rejected, "Original account lock changed"), locked_read(directory, (0, 0)):
+                self.fail("A replacement lock passed inspection.")
 
     def test_clean_process_status_entry_point_is_read_only(self):
         repo = Path(__file__).resolve().parents[1]
@@ -270,4 +390,15 @@ class HistoricalTest(unittest.TestCase):
             self.assertEqual(batch.run(clock.advance)["status"], "complete")
             output = batch.store.root.parent / "warehouse"
             manifest = publish(batch, output)
-            self.assertEqual(manifest["files"]["observations"]["rows"], 1)
+            import duckdb
+            self.assertEqual(manifest["files"]["observations"]["rows"], 2)
+            generation = output / digest(manifest)
+            with duckdb.connect() as warehouse:
+                actual = warehouse.execute(
+                    "SELECT natural_key, json_extract_string(body, '$.name'), available_by "
+                    "FROM read_parquet(?) JOIN read_parquet(?) USING (row_sha256) ORDER BY natural_key",
+                    [str(generation / "observations.parquet"), str(generation / "row_versions.parquet")],
+                ).fetchall()
+            self.assertEqual(actual, [('["conference",1]', "Synthetic Conference", None),
+                                      ('["team",1]', None, None)])
+            self.assertEqual(publish(batch, output), manifest)

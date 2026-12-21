@@ -11,18 +11,24 @@ from scripts.prospective.configuration import parse_manifest
 from scripts.prospective.contracts import PARTITION as CURRENT_PARTITION
 from scripts.prospective.contracts import SEASON, Rejected, decode_json, digest
 from scripts.prospective.filesystem import immutable_write, private_bytes, private_root, sync_directory
-from scripts.prospective.historical_plan import PARTITION, validate_response
+from scripts.prospective.historical_plan import DIRECTORY, PARTITION, validate_response
 from scripts.prospective.store import CaptureStore, row_identity
 
 
 def records(batch):
     """Yield scope-checked receipt/row pairs. Historical availability stays unknown."""
-    for query in batch.queries:
-        for receipt in batch.leaf_receipts(query):
+    for parent in batch.queries:
+        for query, receipt in batch.leaf_captures(parent):
             body = batch.store.body(receipt["payload_sha256"])
-            rows, saturated = validate_response(query, decode_json(body), batch.scope)
+            document = decode_json(body)
+            rows, saturated = validate_response(query, document, batch.scope)
             if saturated or len(rows) != receipt["result"]["rows"]:
                 raise Rejected("Historical receipt cannot be reproduced from its payload.")
+            if query.route == DIRECTORY:
+                if receipt["result"].get("conference_rows", len(document["conferences"])) != len(document["conferences"]):
+                    raise Rejected("Historical directory conference count differs from its receipt.")
+                rows = ([row | {"directory_record_type": "team"} for row in rows]
+                        + [row | {"directory_record_type": "conference"} for row in document["conferences"]])
             yield query, receipt, rows
 
 
@@ -118,7 +124,7 @@ def publish_rows(entries, destination, raw_root, partition, pin):
                     versions = [(digest(row), canonical_json(row)) for row in rows]
                     warehouse.executemany("INSERT OR IGNORE INTO row_versions VALUES (?, ?)", versions)
                     warehouse.executemany("INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-                        (*prefix, ordinal, (canonical_json([row["id"]]) if endpoint == "/teams/directory"
+                        (*prefix, ordinal, (canonical_json([row["directory_record_type"], row["id"]]) if endpoint == DIRECTORY
                                            else row_identity(endpoint, receipt["target"], row)),
                          version, observed, available)
                         for ordinal, (row, (version, _)) in enumerate(zip(rows, versions, strict=True))
@@ -128,14 +134,15 @@ def publish_rows(entries, destination, raw_root, partition, pin):
             for table in ("receipts", "observations", "row_versions"):
                 path = stage / f"{table}.parquet"
                 quoted = str(path).replace("'", "''")
-                warehouse.execute(f"COPY {table} TO '{quoted}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+                order = {"receipts": "attempt", "observations": "attempt, ordinal", "row_versions": "row_sha256"}[table]
+                warehouse.execute(f"COPY (SELECT * FROM {table} ORDER BY {order}) TO '{quoted}' (FORMAT PARQUET, COMPRESSION ZSTD)")
                 files[table] = {"sha256": file_hash(path), "bytes": path.stat().st_size,
                                 "rows": warehouse.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]}
         finally:
             warehouse.close()
         if spill.exists():
             shutil.rmtree(spill)
-        manifest = {"version": 1, "partition": partition, "source_pin": pin, "files": files}
+        manifest = {"version": 2, "partition": partition, "source_pin": pin, "files": files}
         pin = digest(manifest)
         generation = root / pin
         if generation.exists():

@@ -13,40 +13,107 @@ The owner accepted the acquisition design at `98a9aa4fa1dc3ba10e2dc895dad221d478
 | Reserved current-season capacity | At least 7,224 attempts and 7,224 shared metered calls above separate outside commitments. All starts still count against the shared project and account ceilings |
 | Quota evidence | Opening and closing authenticated `/info`, additional account observations only when the shared lease goes stale, and conservative reconciliation against the existing ledger |
 | Storage and cost | 6 GiB private raw workspace, existing disk-free margin, Tier 6 shared pool, $0 incremental cost |
-| Authorization | One frozen query plan and one explicit UTC window within a billing month. The original lock, fence and incident guard apply |
+| Authorization | One frozen plan and one active UTC window of at most six hours within a billing month. Owner renewal after expiry shares the original cumulative cap, storage limit and current-season reserve |
 | Time | Approximately 48 minutes of minimum serial pacing for nominal starts, around 1.6 hours at four seconds per start, before interruptions and retries |
 
 The repair phase covers the approved missing team-box dates, player-box dates and roster seasons. The bulk phase covers the season directory, recruiting players and teams, and one ratings snapshot per day in the frozen first-to-last-final ranges. Sentinel saturation and ordinary saturation on the two box routes invoke nonoverlapping UTC splits in the same approval. Those routes expose date bounds. The other first-batch routes expose no reviewed pagination or subdivision, so saturation there stops the batch. Temporary transport or provider failures use bounded backoff and retain the charged-attempt upper bound. Scope, fence, quota and evidence failures require review. Empty bulk results remain explicit coverage observations. Candidate rows never confer Division I membership or verified historical availability.
 
-## Private preparation
+## Gate 1. Offline owner deployment
 
-Run the following offline in the reviewed checkout. Supply the existing private gap manifest and archived OpenAPI file as absolute paths. Keep the draft directory outside Git.
+Use the reviewed checkout and set `reviewed` to the independently accepted full commit SHA. Set `inventory` and `contract` to the existing private gap manifest and archived OpenAPI file. The alternatives below concern a fresh historical installation. A previous historical installation with evidence requires its own reviewed software transition. This release uses a separate application path and preserves the installed prospective release, original dispatcher identity, ledger, lock and systemd credential source. Run no service in this gate.
 
 ```bash
+set -euo pipefail
 umask 077
+: "${reviewed:?Set the independently reviewed commit SHA}"
+: "${inventory:?Set the absolute private inventory path}"
+: "${contract:?Set the absolute archived contract path}"
+[[ "$(git rev-parse HEAD)" == "$reviewed" && -z "$(git status --porcelain)" ]]
 stage="$(mktemp -d "${TMPDIR:-/tmp}/bballbayes-historical.XXXXXXXX")"
 python3 tools/historical_acquisition.py prepare \
   --inventory "$inventory" --contract "$contract" --workspace "$stage"
-python3 tools/historical_acquisition.py fingerprint
+git archive --format=tar "$reviewed" > "$stage/release.tar"
+fingerprint="$(python3 -I tools/historical_acquisition.py fingerprint)"
+plan_pin="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plan_sha256"])' "$stage/approval.template.json")"
 ```
 
-The owner verifies the bounds for potential nonledger attempts and outstanding outside project/shared metered commitments. The enabled copy of the template requires the three integer bounds, a UTC start and expiry, and the frozen plan pin. The draft is disabled with these fields unset. During an approved deployment, install `plan.json`, `inventory.json`, `contract.json`, `execution.json` and the active `approval.json` under `/etc/bballbayes-prospective/historical` as root-owned, group-readable 0640 files limited to the dispatcher group. The execution file has exactly `plan_sha256` and `code_sha256`. Provision the dedicated `historical-2017-2025` workspace as dispatcher-owned 0700. Use the same mounted systemd credential source and SQLite account lock as the existing dispatcher. Validate the new software fingerprint before installing either execution pin. The running prospective release keeps its own activation and pinned software identity.
-
-After explicit authenticated batch approval, a transient owner launcher can repeat the following loop as the dispatcher within a bounded systemd unit with the historical workspace and ledger writable, the existing `LoadCredential` source and the same sandbox restrictions as the existing dispatcher. The loop allows the current-season dispatcher to take the lock between tranches. No unit installation or scheduler is needed.
+Expected output is 1,449 nominal data queries, 17 sentinels and a disabled template. The deployment block refuses an existing historical app or control directory. Preserve a failed staging directory locally for inspection.
 
 ```bash
-while :; do
-  if /usr/bin/python3 -I /opt/bballbayes-historical/app/tools/historical_acquisition.py run; then
-    break
-  else
-    code=$?
-    [ "$code" -eq 75 ] || exit "$code"
-  fi
-  sleep 5
-done
+app=/opt/bballbayes-historical/app
+control=/etc/bballbayes-prospective/historical
+ledger=/var/lib/bballbayes-prospective/ledger
+raw=/var/lib/bballbayes-prospective/historical-2017-2025
+group=bballbayes-dispatch
+old_app=/opt/bballbayes/app/tools/prospective_worker.py
+[[ ! -e "$app" && ! -L "$app" && ! -e "$control" && ! -L "$control" && ! -e "$raw" && ! -L "$raw" ]]
+old_code="$(sudo /usr/bin/python3 -I "$old_app" fingerprint)"
+lock_before="$(sudo stat -c '%d %i' "$ledger/pilot.lock")"
+read -r lock_dev lock_ino <<< "$lock_before"
+sudo install -d -o root -g root -m 0755 /opt/bballbayes-historical
+staged_app="$(sudo mktemp -d /opt/bballbayes-historical/.stage.XXXXXXXX)"
+sudo tar --extract --file="$stage/release.tar" --directory="$staged_app" --no-same-owner
+[[ "$(sudo /usr/bin/python3 -I "$staged_app/tools/historical_acquisition.py" fingerprint)" == "$fingerprint" ]]
+sudo find "$staged_app" -type d -exec chmod 0755 {} +
+sudo find "$staged_app" -type f -exec chmod 0644 {} +
+sudo mv -nT "$staged_app" "$app"
+[[ ! -e "$staged_app" ]]
+sudo install -d -o root -g "$group" -m 0750 "$control" "$control/approvals"
+sudo install -d -o "$group" -g "$group" -m 0700 "$raw" "$raw/objects" "$raw/receipts"
+sudo install -o root -g "$group" -m 0440 "$stage/plan.json" "$control/plan.json"
+sudo install -o root -g "$group" -m 0440 "$inventory" "$control/inventory.json"
+sudo install -o root -g "$group" -m 0440 "$contract" "$control/contract.json"
+printf '{"plan_sha256":"%s","code_sha256":"%s","lock_device":%s,"lock_inode":%s}\n' \
+  "$plan_pin" "$fingerprint" "$lock_dev" "$lock_ino" > "$stage/execution.json"
+sudo install -o root -g "$group" -m 0440 "$stage/execution.json" "$control/execution.json"
+sudo systemd-analyze verify "$app/deploy/historical/bballbayes-historical-batch.service"
+[[ "$(sudo stat -c '%d %i' "$ledger/pilot.lock")" == "$lock_before" ]]
+[[ "$(sudo /usr/bin/python3 -I "$old_app" fingerprint)" == "$old_code" ]]
+sudo test ! -e "$control/approval.json"
+printf '%s\n' 'Verified separate historical installation'
 ```
 
-Exit 0 means the closing probe reconciled. Exit 75 means the original lock was occupied or execution paused at a tranche boundary. An expired approval, exhausted attempt or storage capacity, unresolved send, validation failure, sentinel failure or quota anomaly stops automated continuation. The private approval remains subject to the controls on each send. The owner closes and archives the approval after completion or an anomaly. A completed batch under a still-active approval reopens no requests.
+Keep the existing prospective socket and timer inactive for the first run. The already-installed prospective release predates historical per-job attribution and includes historical rows when computing its own job usage. A later concurrent activation requires prospective software that distinguishes the two reservation types. Both releases share the same account ceiling and original lock without a ledger migration. This procedure installs no persistent unit. The historical app is separate, so disabling its active authorization leaves the prospective installation available with its existing fingerprint.
+
+## Gate 2. One bounded authenticated authorization
+
+Run this gate only after explicit permission to dispatch. Set `nonledger_attempts`, `outside_project` and `outside_metered` to the independently established conservative integer bounds. These exclude the separately reserved current-season floor. The script timestamps the active window at the trusted host clock and caps it at six hours or five minutes before UTC billing reset, whichever is earlier. If a prior window expired, append `--renew` to the candidate command. The helper resolves the previous archived approval automatically. Same-month quota bounds cannot decrease. A new billing month requires new conservative bounds.
+
+```bash
+set -euo pipefail
+umask 077
+: "${nonledger_attempts:?Set the conservative nonledger bound}"
+: "${outside_project:?Set the conservative outside-project bound}"
+: "${outside_metered:?Set the conservative outside-metered bound}"
+app=/opt/bballbayes-historical/app
+candidate="$(mktemp "${TMPDIR:-/tmp}/historical-approval.XXXXXXXX.json")"
+sudo /usr/bin/python3 -I "$app/tools/historical_acquisition.py" candidate \
+  --nonledger-attempts "$nonledger_attempts" --outside-project "$outside_project" \
+  --outside-metered "$outside_metered" > "$candidate"
+sudo /bin/bash "$app/deploy/historical/activate.sh" "$candidate"
+```
+
+Activation archives the exact approval before launch. A runtime-only oneshot links the archived approval as active once, validates the original account lock and fence, and runs tranches automatically. Its stop handler removes the active link on completion, failure, timeout or an explicit stop. A reboot also removes the runtime unit. If a reboot or abrupt shutdown leaves the active link on disk, use the closure block after verifying service inactivity before considering renewal. A surviving activation marker prevents the same approval from being reopened. The approved plan and all issued attempts, including ambiguous attempts, remain recorded. The closing probe uses the existing quota controls. A stale lease rotates to a slot pinned to the billing month and last verified ledger observation. An interrupted refresh retries that slot, and a subsequent expiry may create a new slot on the same UTC date.
+
+Expected success is an archived approval pin and JSON with `"status":"audit-pass"`. Authorization expiry, exhausted quota or storage, an empty sentinel, an ambiguous send, or a validation or quota incident stops the run. Investigate these dispositions before reconsidering execution. Renewal requires expiry, inherits the original plan and limits, and cannot clear an incident or reset retries, data slots or issued starts. There is no timer to enable.
+
+## Gate 3. Closure and read-only audit
+
+The activation command runs the audit after successful closure. To repeat it, set `approval_pin` to the displayed archived pin. The shell checks service state and approval closure, and the audit verifies the archived chain, ledger integrity, original lock, fence, receipt hashes, opening and closing quota evidence, each expected query and every sentinel. The audit uses no credential or authenticated transport.
+
+```bash
+set -euo pipefail
+: "${approval_pin:?Set the archived approval pin}"
+unit=bballbayes-historical-batch.service
+app=/opt/bballbayes-historical/app
+control=/etc/bballbayes-prospective/historical
+[[ "$(sudo systemctl show "$unit" -p ActiveState --value)" =~ ^(inactive|failed)$ ]]
+sudo test ! -e "$control/approval.json"
+sudo test ! -L "$control/approval.json"
+sudo runuser -u bballbayes-dispatch -- /usr/bin/python3 -I "$app/tools/historical_acquisition.py" audit "$approval_pin"
+```
+
+For an interrupted boot, after verifying `ActiveState` is `inactive` or `failed`, close a surviving active link with `sudo rm -f -- /etc/bballbayes-prospective/historical/approval.json`. The archived authorization, activation marker, receipts and ledger stay intact. For operational rollback keep the private historical tree, controls and archive, leave the historical approval closed, and use the separately installed prospective release. Neither procedure changes the prospective credential or original ledger.
 
 ## Progress and warehouse
 
@@ -58,6 +125,18 @@ python3 tools/historical_acquisition.py status \
   --ledger "$ledger_root" --raw "$historical_root"
 ```
 
-For Parquet, replace `status` with `warehouse` and add `--destination "$private_warehouse_root"`. The optional DuckDB package is needed only for export. The exporter revalidates hashes and scope, stages private Zstandard Parquet tables for receipts, observations and deduplicated row versions, and publishes an immutable checksummed generation. Repeated bytes retain separate attempt receipts. Historical availability is NULL. The same schema is available for existing verified 2027 observations with `warehouse-current --ledger "$ledger_root" --raw "$current_2027_root" --destination "$current_warehouse_root"`. The current export preserves the captured availability evidence and omits saturated and quarantined bodies. It takes the original lock for a consistent read, so use an offline maintenance interval. Keep historical and 2027 roots physically separate when registering analytical views. Build strict as-of relations only from rows with a verified availability time and use the historical relation for retrospective work. No protected partition is an input.
+For Parquet, replace `status` with `warehouse` and add `--destination "$private_warehouse_root"`. The optional DuckDB package is needed only for export. The exporter revalidates hashes and scope, stages private Zstandard Parquet tables for receipts, observations and deduplicated row versions. Directory team and conference records have distinct natural keys and retain their common receipt. Split captures are revalidated against the exact child query, and publishes an immutable checksummed generation. Repeated bytes retain separate attempt receipts. Historical availability is NULL. The same schema is available for existing verified 2027 observations with `warehouse-current --ledger "$ledger_root" --raw "$current_2027_root" --destination "$current_warehouse_root"`. The current export preserves the captured availability evidence and omits saturated and quarantined bodies. It takes the original lock for a consistent read, so use an offline maintenance interval. Keep historical and 2027 roots physically separate when registering analytical views. Build strict as-of relations only from rows with a verified availability time and use the historical relation for retrospective work. No protected partition is an input.
 
 The broader endpoint catalog remains the roadmap for subsequent batches. High-volume plays, substitutions, lineups, unfiltered catalogs, additional low-frequency families and production warehouse qualification require their reviewed selectors, sentinel coverage and capacity checks. The existing prospective planner continues to own 2027 due slots, late finals and versioned current-season captures under its own authorization. Persistent scheduling still has a separate approval and host acceptance gate.
+
+## DuckDB release check
+
+Install DuckDB into a disposable development virtual environment from a trusted wheel before warehouse acceptance. This step uses synthetic fixtures only.
+
+```bash
+python3 -m venv /tmp/bballbayes-historical-duckdb
+/tmp/bballbayes-historical-duckdb/bin/python -m pip install --no-index /absolute/path/to/reviewed/duckdb.whl
+env -u CBBD_API_KEY /tmp/bballbayes-historical-duckdb/bin/python -m unittest discover -s tests -p test_historical_acquisition.py -v
+```
+
+Require the actual Parquet test to pass. It writes immutable files, reopens them with DuckDB, checks the separate conference and team keys and unchanged historical availability, and verifies repeat publication.

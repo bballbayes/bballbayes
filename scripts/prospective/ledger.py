@@ -54,6 +54,10 @@ COMMIT;
 """
 
 
+class LeaseUnavailable(Rejected):
+    """No fresh verified account observation supports metered dispatch."""
+
+
 class QuotaMismatch(Rejected):
     def __init__(self, observed, lower, upper):
         super().__init__("Provider balance is outside the reconciled metering interval.")
@@ -179,7 +183,7 @@ class Ledger:
                  for key, observed, value, route, result in rows
                  if timedelta(0) <= now - parse_stamp(observed) <= LEASE_WINDOW]
         if not any(route == INFO and outcome == "verified" for _, _, route, outcome in fresh):
-            raise Rejected("A fresh verified shared balance is required.")
+            raise LeaseUnavailable("A fresh verified shared balance is required.")
         key, balance, _, _ = fresh[0]
         return max(0, balance - self.metered_after(budget.month, key))
 

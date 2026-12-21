@@ -1,9 +1,13 @@
 """Prepare, inspect or execute one explicitly approved historical batch."""
 
 import argparse
+from contextlib import ExitStack, closing, contextmanager
+from datetime import timedelta
+import fcntl
 from hashlib import sha256
 import os
 import sqlite3
+import stat
 from pathlib import Path
 import sys
 import time
@@ -11,13 +15,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.cbbd_cache import CacheError, canonical_json
+from scripts.cbbd_cache import CacheError, canonical_json, require_private
 from scripts.prospective.clock import host_clock
 from scripts.prospective.configuration import code_sha256, read_control
-from scripts.prospective.contracts import Rejected, decode_json, digest
-from scripts.prospective.historical_engine import Batch, HistoricalStore
+from scripts.prospective.contracts import Rejected, decode_json, digest, stamp
+from scripts.prospective.historical_engine import Batch, HistoricalStore, approval_budget, approval_chain
 from scripts.prospective.historical_plan import (
-    CURRENT_FLOOR, EXTRA_ROUTES, MAX_ATTEMPTS, WORKSPACE_BYTES, inventory,
+    CURRENT_FLOOR, EXTRA_ROUTES, HEX, MAX_ATTEMPTS, WORKSPACE_BYTES, inventory,
 )
 from scripts.prospective.historical_warehouse import publish, publish_current
 from scripts.prospective.isolation import close_inherited, kernel_filesystem
@@ -27,6 +31,7 @@ from scripts.prospective.transport import HttpsTransport, credential
 DATA = Path("/var/lib/bballbayes-prospective")
 CONTROL = Path("/etc/bballbayes-prospective/historical")
 CONTROL_BYTES = 16 * 1024**2
+HOST_FILES = ("/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf", "/etc/gai.conf", "/etc/host.conf")
 
 
 def confirmed_plan(plan, scope, contract_body):
@@ -52,24 +57,67 @@ def prepare(scope_path, contract_path, workspace):
             "current_season_reserve": CURRENT_FLOOR}
 
 
+def archived_approval(pin):
+    if not isinstance(pin, str) or not HEX.fullmatch(pin):
+        raise Rejected("Invalid historical approval archive name.")
+    return read_control(CONTROL / "approvals" / f"{pin}.json")
+
+
+def approval_head():
+    try:
+        value = read_control(CONTROL / "last-approval.json")
+    except FileNotFoundError:
+        return None
+    pin = value.get("approval_pin") if isinstance(value, dict) else None
+    if not isinstance(pin, str) or not HEX.fullmatch(pin) or value != {"approval_pin": pin}:
+        raise Rejected("Historical approval head is invalid.")
+    return pin
+
+
+def installed_plan():
+    plan = read_control(CONTROL / "plan.json", maximum_bytes=CONTROL_BYTES)
+    scope = read_control(CONTROL / "inventory.json", maximum_bytes=CONTROL_BYTES)
+    contract_path = CONTROL / "contract.json"
+    read_control(contract_path, maximum_bytes=CONTROL_BYTES)
+    pin = confirmed_plan(plan, scope, contract_path.read_bytes())
+    code = code_sha256(ROOT)
+    lock = (DATA / "ledger" / "pilot.lock").stat(follow_symlinks=False)
+    if not stat.S_ISREG(lock.st_mode) or read_control(CONTROL / "execution.json") != {
+            "plan_sha256": pin, "code_sha256": code, "lock_device": lock.st_dev, "lock_inode": lock.st_ino}:
+        raise Rejected("Historical software, plan or original account lock differs from its owner pin.")
+    return plan, scope, pin, code, (lock.st_dev, lock.st_ino)
+
+
+def proposed_approval(args):
+    plan, _, pin, code, _ = installed_plan()
+    reading = host_clock()
+    if not reading.trusted:
+        raise Rejected("Historical acquisition requires trusted UTC.")
+    now = reading.now
+    from scripts.s05r_preflight import next_reset
+    stop = min(now + timedelta(hours=args.hours), next_reset(now) - timedelta(minutes=5))
+    approval = {"plan_sha256": pin, "enabled": True, "not_before": stamp(now), "expires": stamp(stop),
+                "additional_cost_usd": 0, "max_attempts": MAX_ATTEMPTS, "workspace_bytes": WORKSPACE_BYTES,
+                "current_season_reserve": CURRENT_FLOOR, "budget": {
+                    "nonledger_attempts": args.nonledger_attempts, "outside_project": args.outside_project,
+                    "outside_metered": args.outside_metered}}
+    previous = approval_head()
+    if args.renew != (previous is not None):
+        raise Rejected("Use explicit renewal only after a prior historical authorization.")
+    if previous is not None:
+        approval["previous_approval"] = previous
+    approval_chain(approval, plan, code, archived_approval)
+    # The caller installs the returned private document only at the owner execution gate.
+    return approval
+
+
 def run():
     import pwd
     role = pwd.getpwnam("bballbayes-dispatch")
     if os.getuid() != role.pw_uid or os.geteuid() != role.pw_uid:
         raise Rejected("Historical transport requires the provisioned dispatcher identity.")
-    plan_path = CONTROL / "plan.json"
-    source_path = CONTROL / "inventory.json"
+    plan, scope, pin, code, lock_identity = installed_plan()
     approval_path = CONTROL / "approval.json"
-    pin_path = CONTROL / "execution.json"
-    contract_path = CONTROL / "contract.json"
-    plan = read_control(plan_path, maximum_bytes=CONTROL_BYTES)
-    scope = read_control(source_path, maximum_bytes=CONTROL_BYTES)
-    # Validate file provenance before reading its exact bytes for the contract pin.
-    read_control(contract_path, maximum_bytes=CONTROL_BYTES)
-    pin = confirmed_plan(plan, scope, contract_path.read_bytes())
-    code = code_sha256(ROOT)
-    if read_control(pin_path) != {"plan_sha256": pin, "code_sha256": code}:
-        raise Rejected("Historical execution software and plan require an exact owner pin.")
     credential_dir = Path(os.environ.get("CREDENTIALS_DIRECTORY", ""))
     if not credential_dir.is_absolute() or not credential_dir.is_dir():
         raise Rejected("A provisioned systemd credential directory is required.")
@@ -79,63 +127,119 @@ def run():
     def approval():
         return read_control(approval_path)
 
-    from scripts.prospective.historical_engine import approval_budget
     reading = host_clock()
     if not reading.trusted:
         raise Rejected("Historical acquisition requires trusted UTC.")
-    approval_budget(approval(), plan, reading.now)
+    active = approval()
+    approval_budget(active, plan, reading.now)
+    active_pin = digest([active, code])
+    if approval_head() != active_pin or archived_approval(active_pin) != active:
+        raise Rejected("The active historical approval must already be archived.")
+    chain = approval_chain(active, plan, code, archived_approval)
+
+    def fixed_approval():
+        if approval() != active:
+            raise Rejected("Historical approval changed after verification.")
+        return active
+
     def load_key():
         batch.check()
         return credential(credential_dir)
 
     transport = HttpsTransport(load_key, extra_routes=EXTRA_ROUTES)
     close_inherited()
-    from contextlib import ExitStack
     with ExitStack() as stack:
         try:
             account = stack.enter_context(account_session(ledger_path, allow_migration=False))
         except BlockingIOError:
             return {"status": "account-lock-busy"}
+        lock = (ledger_path / "pilot.lock").stat(follow_symlinks=False)
+        if (lock.st_dev, lock.st_ino) != lock_identity:
+            raise Rejected("Original account lock changed before dispatch.")
         kernel_filesystem((credential_dir, Path("/usr/lib")), (ledger_path, workspace),
-                          (approval_path, *(Path(path).resolve() for path in
-                            ("/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf") if Path(path).is_file())))
+                          (approval_path, *(Path(path).resolve() for path in HOST_FILES if Path(path).is_file())))
         batch = Batch(Ledger(account.db, historical_batch=pin), HistoricalStore(workspace),
-                      plan, scope, approval, host_clock, transport, execution_code_sha256=code)
+                      plan, scope, fixed_approval, host_clock, transport, execution_code_sha256=code, archive=chain.get)
         return batch.run(time.sleep)
 
 
 def read_only_db(path):
-    import stat
-    from scripts.cbbd_cache import require_private
-
     require_private(path, stat.S_IFREG)
     if any(os.path.lexists(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal")):
         raise Rejected("Reconcile journal files before offline inspection.")
     return sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
 
 
+@contextmanager
+def locked_read(ledger, lock_identity=None):
+    lock = ledger / "pilot.lock"
+    require_private(lock, stat.S_IFREG)
+    with os.fdopen(os.open(lock, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        info = os.fstat(stream.fileno())
+        if lock_identity is not None and (info.st_dev, info.st_ino) != lock_identity:
+            raise Rejected("Original account lock changed before inspection.")
+        with closing(read_only_db(ledger / "requests.sqlite3")) as source:
+            yield source
+
+
+def installed_audit(pin):
+    if os.path.lexists(CONTROL / "approval.json"):
+        raise Rejected("Close the historical authorization before final audit.")
+    plan, scope, batch_pin, code, lock_identity = installed_plan()
+    approval = archived_approval(pin)
+    if (digest([approval, code]) != pin
+            or not (CONTROL / "approvals" / f"{pin}.json").samefile(CONTROL / "approvals" / f"{pin}.started")):
+        raise Rejected("Archived historical authorization or activation evidence did not verify.")
+    with locked_read(DATA / "ledger", lock_identity) as source:
+        batch = Batch(Ledger(source, historical_batch=batch_pin),
+                      HistoricalStore(DATA / "historical-2017-2025", create=False),
+                      plan, scope, None, None, None, execution_code_sha256=code)
+        return batch.audit(approval, archived_approval)
+
+
+def open_pin():
+    if os.getuid() != 0 or os.path.lexists(CONTROL / "approval.json"):
+        raise Rejected("Opening an authorization requires the privileged service entry point.")
+    plan, _, _, code, _ = installed_plan()
+    pin = approval_head()
+    approval = archived_approval(pin)
+    if digest([approval, code]) != pin:
+        raise Rejected("The archived activation does not match its pin.")
+    reading = host_clock()
+    if not reading.trusted:
+        raise Rejected("Historical acquisition requires trusted UTC.")
+    approval_budget(approval, plan, reading.now)
+    approval_chain(approval, plan, code, archived_approval)
+    return pin
+
+
+def activation_pin(path):
+    plan, _, _, code, _ = installed_plan()
+    approval = decode_json(path.read_bytes())
+    reading = host_clock()
+    if not reading.trusted:
+        raise Rejected("Historical acquisition requires trusted UTC.")
+    approval_budget(approval, plan, reading.now)
+    if approval.get("previous_approval") != approval_head():
+        raise Rejected("Historical approval must succeed the last owner activation.")
+    approval_chain(approval, plan, code, archived_approval)
+    return digest([approval, code])
+
+
 def inspect(args):
-    from contextlib import closing
-    import fcntl
-    import stat
-    from scripts.cbbd_cache import require_private
     from scripts.prospective.filesystem import private_root
 
     ledger = private_root(args.ledger, create=False)
-    path = ledger / "requests.sqlite3"
-    lock = ledger / "pilot.lock"
-    require_private(lock, stat.S_IFREG)
     with closing(sqlite3.connect(":memory:")) as snapshot:
-        with os.fdopen(os.open(lock, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            with closing(read_only_db(path)) as source:
-                if args.action == "warehouse-current":
-                    if args.raw.name != "2027":
-                        raise Rejected("Current-season warehouse requires the explicit 2027 root.")
-                    root = private_root(args.raw, create=False)
-                    with closing(read_only_db(root / "observations.sqlite3")) as index:
-                        return publish_current(root, index, Ledger(source), args.destination)
-                source.backup(snapshot)
+        with locked_read(ledger) as source:
+            if args.action == "warehouse-current":
+                if args.raw.name != "2027":
+                    raise Rejected("Current-season warehouse requires the explicit 2027 root.")
+                root = private_root(args.raw, create=False)
+                with closing(read_only_db(root / "observations.sqlite3")) as index:
+                    return publish_current(root, index, Ledger(source), args.destination)
+            source.backup(snapshot)
         scope, plan = (decode_json(path.read_bytes()) for path in (args.inventory, args.plan))
         pin = confirmed_plan(plan, scope, args.contract.read_bytes())
         batch = Batch(Ledger(snapshot, historical_batch=pin), HistoricalStore(args.raw, create=False),
@@ -153,6 +257,14 @@ def main():
         draft.add_argument(f"--{key}", type=Path, required=True)
     sub.add_parser("run")
     sub.add_parser("fingerprint")
+    candidate = sub.add_parser("candidate")
+    for key in ("nonledger-attempts", "outside-project", "outside-metered"):
+        candidate.add_argument(f"--{key}", required=True, type=int)
+    candidate.add_argument("--hours", type=int, choices=range(1, 7), default=6)
+    candidate.add_argument("--renew", action="store_true")
+    sub.add_parser("open-pin")
+    sub.add_parser("activation-pin").add_argument("candidate", type=Path)
+    sub.add_parser("audit").add_argument("approval_pin")
     for action in ("status", "warehouse"):
         task = sub.add_parser(action)
         for key in ("inventory", "contract", "plan", "ledger", "raw"):
@@ -168,6 +280,16 @@ def main():
             result = prepare(args.inventory, args.contract, args.workspace)
         elif args.action == "run":
             result = run()
+        elif args.action == "candidate":
+            result = proposed_approval(args)
+        elif args.action == "open-pin":
+            print(open_pin())
+            return
+        elif args.action == "activation-pin":
+            print(activation_pin(args.candidate))
+            return
+        elif args.action == "audit":
+            result = installed_audit(args.approval_pin)
         elif args.action == "fingerprint":
             print(code_sha256(ROOT))
             return
