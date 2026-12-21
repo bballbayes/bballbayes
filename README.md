@@ -596,3 +596,34 @@ env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBY
 env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
 git diff --check
 ```
+
+## S07.P04 monthly historical downloader
+
+[DATA-07 operation, limits and outcomes](docs/CBBD_MONTHLY_ACQUISITION.md#historical-operation). Use the reviewed checkout. The default command is an offline count using the private development references and archived contract. For tests, use the [verified local Python environment](docs/CBBD_HISTORICAL_BATCH_EXECUTION.md#duckdb-release-check).
+
+```bash
+env -u CBBD_API_KEY /usr/bin/python3 -IB tools/monthly_acquisition.py
+env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
+  "$venv/bin/python" -m unittest test_monthly_acquisition -v
+env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
+bash -n deploy/monthly/deploy.sh && bash -n deploy/monthly/activate.sh
+systemd-analyze verify --man=no --generators=no deploy/monthly/bballbayes-monthly.service
+```
+
+**Deploy once after approval** from a clean reviewed checkout as the workstation owner. Installation creates a separate inactive service.
+
+```bash
+bash deploy/monthly/deploy.sh
+```
+
+**Activate once per UTC month after approval.** This command authorizes live requests. Enter the three reviewed bounds in the order described in the [runbook](docs/CBBD_MONTHLY_ACQUISITION.md#historical-operation).
+
+```bash
+sudo /bin/bash /opt/bballbayes-monthly/app/deploy/monthly/activate.sh
+```
+
+Inspect progress with `sudo journalctl -u bballbayes-monthly.service -n 12 -o cat`. Pause with `sudo systemctl disable --now bballbayes-monthly.service`. Run the separate offline audit when the account lock is free.
+
+```bash
+sudo -u bballbayes-dispatch /usr/bin/python3 -IB /opt/bballbayes-monthly/app/tools/monthly_acquisition.py audit
+```

@@ -157,11 +157,9 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 ### S07.P04 — Monthly acquisition and historical backfill
 
-**Next implementation.** Follow the [monthly acquisition plan](docs/CBBD_MONTHLY_ACQUISITION.md). The owner reports a valid empty ratings response with no incident or unresolved work. Preserve the prior 17 starts and all evidence. Start a fresh sweep under monthly scope when authorized. No Batch 1 recovery is planned.
+**Next operation.** The [DATA-07 historical downloader](docs/CBBD_MONTHLY_ACQUISITION.md) is implemented offline. Deployment and monthly retrieval remain subject to owner authorization. Start a fresh historical sweep and preserve prior evidence and charges. No prior batch recovery is planned.
 
-**First deliverable.** Build and test the serial downloader offline using the existing account controls and private immutable storage. Separate scope safety from downstream validation. Record valid empties, isolate unexpected schemas and continue independent work. Test restart, retry bounds, quota and storage stops, and zero protected access before network execution.
-
-**Historical acceptance and expansion.** Reconcile requests, provider balances, verified receipts and coverage by family. Keep missing or unqualified data explicit. Expand to per-game events and the remaining eligible endpoint families. Verify warehouse publication and restore separately before analytical use. Monthly operating limits and actual retrieval require explicit owner authorization.
+**Historical acceptance and expansion.** Reconcile requests, provider balances, verified receipts and coverage by family including events. Keep missing or unqualified data explicit. Expand to remaining eligible endpoint families. Verify warehouse publication and restore separately before analytical use.
 
 ### S07.P04 — Persistent 2027 shadow capture
 
