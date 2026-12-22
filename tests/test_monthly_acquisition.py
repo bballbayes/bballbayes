@@ -19,6 +19,7 @@ from scripts.prospective.historical_plan import Query, day_window
 from scripts.prospective.ledger import account_session
 from test_prospective_acquisition import FakeClock, game, info, reply
 from tools import monthly_acquisition as cli
+from tools.monthly_quota import inspect_stop
 
 
 class MonthlyTest(unittest.TestCase):
@@ -86,6 +87,8 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(result["counts"], {"failed": 1, "empty": 1})
         self.assertEqual(self.calls.count(self.queries[0].target), 3)
         self.assertGreaterEqual(self.clock.elapsed, 122)
+        self.assertEqual(second.store.receipt(3)["result"]["rate_limit"], "concurrency")
+        self.assertEqual(second.store.receipt(3)["result"]["retry_after_seconds"], 90)
         old = second.store.receipt(5)
         self.approval["sweep"] = 2
         job = self.job(reply([]))
@@ -187,9 +190,57 @@ class SweepTest(unittest.TestCase):
 
     def test_quota_contradiction_latches(self):
         job = self.job(info(), reply([], remaining="500000"))
-        self.assertEqual(job.run(self.queries, self.clock.advance)["status"], "stopped")
+        report = job.run(self.queries, self.clock.advance)
+        self.assertEqual(report["status"], "stopped")
+        self.assertEqual(report["reason"], "quota-mismatch")
+        self.assertEqual(report["http_status"], 200)
+        self.assertNotIn("observed_remaining", report)
         self.assertEqual(self.ledger.incident(), "monthly-quota")
         self.assertNotIn("payload_sha256", job.store.receipt(2))
+        before = self.ledger.db.total_changes
+        check = inspect_stop(self.ledger.db, job.store)
+        self.assertEqual(self.ledger.db.total_changes, before)
+        self.assertEqual(check["prior_bound"], 500000)
+        self.assertEqual(check["minimum_remaining"], 499999)
+        self.assertEqual(check["maximum_remaining"], 499999)
+        self.assertEqual(check["observed_remaining"], 500000)
+        self.assertEqual(check["protected_calls"], 7224)
+        with patch.object(job.store, "receipt", return_value=job.store.receipt(1)):
+            with self.assertRaises(Rejected):
+                inspect_stop(self.ledger.db, job.store)
+
+    def check_provider_stop(self, classification, reason):
+        job = self.job(info(), FixtureResponse(429, (b"secret",), rate_limit=classification,
+                                               retry_after_seconds=60))
+        report = job.run(self.queries, self.clock.advance)
+        self.assertEqual((report["status"], report["reason"]), ("stopped", reason))
+        self.assertEqual(report["http_status"], 429)
+        self.assertEqual(report["rate_limit"], classification or "unclassified")
+        self.assertEqual(self.ledger.incident(), "monthly-quota")
+        check = inspect_stop(self.ledger.db, job.store)
+        self.assertEqual(check["http_status"], 429)
+        self.assertEqual(check["rate_limit"], classification or "unclassified")
+        self.assertEqual(check["retry_after_seconds"], 60)
+        self.assertIsNone(check["observed_remaining"])
+        self.assertNotIn("secret", str(job.store.receipt(2)))
+        with self.assertRaises(Rejected):
+            self.job().run(self.queries, self.clock.advance)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_provider_monthly_limit_stays_latched(self):
+        self.check_provider_stop("monthly-quota", "provider-monthly-quota")
+
+    def test_unclassified_rate_limit_stays_latched(self):
+        self.check_provider_stop(None, "unclassified-429")
+
+    def test_429_and_contradictory_balance_preserve_both_signals(self):
+        job = self.job(info(), FixtureResponse(429, remaining="0", rate_limit="monthly-quota"))
+        report = job.run(self.queries, self.clock.advance)
+        self.assertEqual(report["reason"], "quota-mismatch")
+        self.assertEqual(report["http_status"], 429)
+        self.assertEqual(report["rate_limit"], "monthly-quota")
+        self.assertEqual(inspect_stop(self.ledger.db, job.store)["observed_remaining"], 0)
+        self.assertEqual(self.ledger.incident(), "monthly-quota")
 
     def test_auth_failure_stops_without_raw_account_or_error(self):
         job = self.job(info(), FixtureResponse(401, (b"secret",)))

@@ -57,3 +57,16 @@ Prove scope before durable retention. Explicitly allow ending years 2017–2025 
 At two to four seconds per start this is approximately 46–91 serial hours. Propose **100,000 historical starts** for the first month if available, with a separate current allocation. Actual capacity and timing depend on the monthly approval and observed throughput. Probes, retries, subdivisions, extra dates and additional families consume headroom. Check actual disk growth throughout and carry unfinished work forward. The current allowance, storage budget and fresh quota bounds belong in the monthly approval.
 
 **Acceptance.** Test empty and malformed responses, independent continuation, exhausted retries, saturation, crash and resume, repeated downloads, original evidence preservation, month rollover, shared-account ceilings and disk exhaustion. Require one accounted outcome per start after reconciliation, hash-verifiable retained bodies, no credential exposure, zero protected requests or file reads, and no unqualified model inputs. Report coverage gaps separately from runner health.
+
+## Quota stops
+
+Use the [read-only inspection command](../README.md#s07p04-monthly-historical-downloader) while the sender is idle. The monthly count measures starts under this allocation. A metered start must also fit the project limit and the verified shared balance after commitments and the current reserve. An allocation pause, a project reservation rejection and a shared capacity rejection occur before transport.
+
+| Evidence | Meaning |
+| --- | --- |
+| `quota-mismatch` | The reported balance fell outside the ledger interval. Compare the private observed and expected values with earlier balances. HTTP 200 means the local check stopped a successful response. A discrepancy alone cannot establish a software error or an empty account. |
+| `provider-monthly-quota` | The transport recognized an explicit provider monthly limit response. Keep dispatch stopped. |
+| `unclassified-429` | The provider refused the request. The reason is unknown. Keep dispatch stopped. |
+| `rate_limit=concurrency` | A confirmed concurrency response with consistent quota evidence follows the existing bounded retry and Retry-After policy. |
+
+When both a discrepancy and a 429 occur, inspect the HTTP status and rate classification alongside the mismatch. Exact balances remain private. Release `f1218d6` used `quota` for all three stops and discarded the 429 classification and retry delay. A legacy 429 receipt alone cannot distinguish a monthly refusal from an unrecognized rate limit. An ordinary restart cannot resolve a latched incident or replace a stopped result.

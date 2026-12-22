@@ -627,3 +627,12 @@ Inspect progress with `sudo journalctl -u bballbayes-monthly.service -n 12 -o ca
 ```bash
 sudo -u bballbayes-dispatch /usr/bin/python3 -IB /opt/bballbayes-monthly/app/tools/monthly_acquisition.py audit
 ```
+
+**Inspect a quota stop without installing or resuming.** From the reviewed checkout on the host, run the following read-only checks. Keep private balances out of public reports.
+
+```bash
+journalctl --utc -u bballbayes-monthly.service --no-pager -n 16
+sudo -u bballbayes-dispatch /usr/bin/python3 -IB - < tools/monthly_quota.py
+```
+
+The diagnostic uses the installed modules, verifies the installation and acquires the account lock. It checks the latest DATA-07 result against the immutable receipt, reports the previous balances and reservation bound, and leaves the incident and all charges intact. It needs no service credential. [Interpret the result](docs/CBBD_MONTHLY_ACQUISITION.md#quota-stops)

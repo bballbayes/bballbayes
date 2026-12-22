@@ -157,7 +157,7 @@ A separately authorized prospective shadow collector can expand exact-version ro
 
 ### S07.P04 — Monthly acquisition and historical backfill
 
-**Next operation.** The [DATA-07 historical downloader](docs/CBBD_MONTHLY_ACQUISITION.md) is implemented offline. Deployment and monthly retrieval remain subject to owner authorization. Start a fresh historical sweep and preserve prior evidence and charges. No prior batch recovery is planned.
+**Next operation.** Diagnose the [DATA-07 quota stop](docs/CBBD_MONTHLY_ACQUISITION.md#quota-stops) at start 85 using the private ledger and receipt. Preserve the 100,000-start allocation, earlier evidence and charges. Resolve the cause before requesting authorization to resume.
 
 **Historical acceptance and expansion.** Reconcile requests, provider balances, verified receipts and coverage by family including events. Keep missing or unqualified data explicit. Expand to remaining eligible endpoint families. Verify warehouse publication and restore separately before analytical use.
 

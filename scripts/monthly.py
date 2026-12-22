@@ -12,7 +12,7 @@ from scripts.monthly_scope import ROUTES, add_schedule, attest, classify, remain
 from scripts.prospective.contracts import (
     MAX_BYTES, Rejected, ScopeViolation, decode_json, digest, integer, parse_stamp, stamp, utc,
 )
-from scripts.prospective.dispatcher import ATTEMPT_SECONDS, CONCURRENT, TRANSIENT_STATUS, bounded_body
+from scripts.prospective.dispatcher import ATTEMPT_SECONDS, CONCURRENT, MONTHLY, TRANSIENT_STATUS, bounded_body
 from scripts.prospective.filesystem import immutable_write, private_bytes, private_directory
 from scripts.prospective.historical_engine import HistoricalStore
 from scripts.prospective.historical_plan import AccountQuery, CURRENT_FLOOR, HEX, MAX_DEPTH, PARTITION, YEARS
@@ -27,6 +27,20 @@ GIB = 1024**3
 CONTRACT = "23e3731659fc0c5031cd28a8532ec8bb5c7856a6cd3e64bcb0707e6f067093eb"
 JOB = digest(["DATA-07", PARTITION])
 TEMPORARY = {"temporary", "interrupted"}
+
+
+def stop_summary(result):
+    """Report provider signals separately from a failed local balance check."""
+    if result.get("reason") != "quota":
+        return {"reason": result.get("reason")}
+    detail = {"http_status": result.get("http_status")}
+    if "rate_limit" in result:
+        detail["rate_limit"] = result["rate_limit"]
+    if "observed_remaining" in result:
+        return detail | {"reason": "quota-mismatch"}
+    if result.get("rate_limit") == MONTHLY:
+        return detail | {"reason": "provider-monthly-quota"}
+    return detail | {"reason": "unclassified-429" if result.get("http_status") == 429 else "quota"}
 
 
 def storage_bytes(root):
@@ -251,6 +265,10 @@ class Downloader:
         if response is not None:
             result.setdefault("http_status", response.status)
             result.setdefault("received", stamp(finished.now))
+            if response.status == 429:
+                result["rate_limit"] = (response.rate_limit if response.rate_limit in (MONTHLY, CONCURRENT)
+                                        else "unclassified")
+                result["retry_after_seconds"] = response.retry_after_seconds
         if result["outcome"] == "split":
             try:
                 if depth >= MAX_DEPTH:
@@ -332,15 +350,16 @@ class Downloader:
         ).fetchone()[0]
         counts, groups, streak = Counter(), defaultdict(Counter), Counter()
         failures = 0
-        status, reason = "complete", None
+        status = "complete"
+        detail = {"reason": None}
 
         def summary(current=None):
             return {"status": current or status, "attempts": self.ledger.counts[1], "limit": self.budget.job_limit,
-                    "reason": reason, "pending": sum(g["pending"] for g in groups.values()),
-                    "counts": dict(counts), "groups": {key: dict(value) for key, value in groups.items()}}
+                    "pending": sum(g["pending"] for g in groups.values()),
+                    "counts": dict(counts), "groups": {key: dict(value) for key, value in groups.items()}, **detail}
 
         def visit(query, depth=0):
-            nonlocal status, failures, reason
+            nonlocal status, failures, detail
             group = groups[f"{query.season}:{query.route}"]
             group["pending"] -= 1
             before = self.sent
@@ -351,7 +370,7 @@ class Downloader:
                 outcome = result["outcome"]
                 if outcome in ("checkpoint", "storage-paused", "allocation-paused", "stopped"):
                     group["pending"] += 1
-                    reason = result.get("reason")
+                    detail = stop_summary(result)
                     status = outcome
                     return
                 if outcome == "split":

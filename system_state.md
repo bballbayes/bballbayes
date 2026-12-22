@@ -1,12 +1,13 @@
 # BBallBayes system state
 
-**2026-12-21 UTC · Offline implementation checkpoint.** Local subject `S07.P04: Implement monthly historical downloader and offline audit`, based on `b1279cc`. [Evidence](completed.md#s07p04--monthly-historical-downloader-and-authorization) · [Operator commands](README.md#s07p04-monthly-historical-downloader)
+**2026-12-22 UTC · S07.P04.** Local subject `S07.P04: Distinguish monthly quota stops and verify receipt evidence offline`, based on installed `f1218d6`. [Investigation](completed.md#s07p04--monthly-quota-diagnostics)
 
 | Area | Current state |
 | --- | --- |
-| DATA-07 | Owner accepted the architecture and offline implementation scope. The historical service and monthly approval command are prepared. Neither is installed or active. The previous 17 starts and their evidence remain untouched. |
-| Inventory | The archived contract and pinned development schedule yield 81,927 nominal queries for ending years 2017–2025. The proposed 100,000 starts include probes, retries and splits. Default storage is 80 GiB with a free-space guard. Actual capacity, monthly bounds and retention authority remain unverified. |
-| Verification | All 15 focused and 246 total offline tests passed without skips. Offline packaging, schedule replay and disposable audit succeeded. Service verification returned success with sandbox connection warnings. Live provider behavior, sustained throughput, credential provisioning, restart under the host service manager and production coverage remain untested. |
-| Isolation and qualification | DATA-02 and D-04 remain in force. The monthly downloader excludes ending year 2026 and separate 2027 shadow work. Findings cannot authorize model use. Earlier approvals, incidents, deployments and operational accounting were left unchanged. No authenticated traffic or public synchronization. |
+| Deployment | The deployed monthly historical downloader stopped at 17:55:49 UTC on December 21. The journal records 85 starts, 41 captures, 43 empties and 81,843 pending. No later start appeared in the available journal. Local diagnostics have not been deployed. |
+| Limits | The owner confirms a 500,000-call subscription and 100,000 historical attempts. The project ceiling, current reserve, outside commitments and verified provider balance still apply. The historical allocation has 99,915 unused starts at this checkpoint. |
+| Verification | 18 focused tests and 249 full offline tests passed without skips. The staged release reproduced the 81,927-query plan. |
+| Blocker | The installed release conflates balance discrepancies with provider 429 stops. Host permissions and the sandbox prevent ledger and receipt inspection. The provider balance, HTTP status and exact cause remain unverified. No incident has been cleared. |
+| Scope | DATA-07 and DATA-02 remain in force. Historical data stay private and unqualified. No authenticated requests, production changes, protected season access, separate 2027 work or publication. |
 
-**Next action.** Obtain owner authorization to install the reviewed release inactive. Monthly activation remains separate.
+**Next action.** Obtain the [read-only quota report](README.md#s07p04-monthly-historical-downloader) from the stopped host before deciding on any correction to dispatch or resumption.
