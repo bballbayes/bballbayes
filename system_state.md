@@ -1,13 +1,13 @@
 # BBallBayes system state
 
-**2026-12-22 UTC · S07.P04.** Local subject `S07.P04: Distinguish monthly quota stops and verify receipt evidence offline`, based on installed `f1218d6`. [Investigation](completed.md#s07p04--monthly-quota-diagnostics)
+**2026-12-22 UTC · S07.P04.** Local subject `S07.P04: Reconcile asynchronous monthly balances and resume verified upward stops`, based on `9eb8535`. [Evidence](completed.md#s07p04--asynchronous-monthly-quota-accounting)
 
 | Area | Current state |
 | --- | --- |
-| Deployment | The deployed monthly historical downloader stopped at 17:55:49 UTC on December 21. The journal records 85 starts, 41 captures, 43 empties and 81,843 pending. No later start appeared in the available journal. Local diagnostics have not been deployed. |
-| Limits | The owner confirms a 500,000-call subscription and 100,000 historical attempts. The project ceiling, current reserve, outside commitments and verified provider balance still apply. The historical allocation has 99,915 unused starts at this checkpoint. |
-| Verification | 18 focused tests and 249 full offline tests passed without skips. The staged release reproduced the 81,927-query plan. |
-| Blocker | The installed release conflates balance discrepancies with provider 429 stops. Host permissions and the sandbox prevent ledger and receipt inspection. The provider balance, HTTP status and exact cause remain unverified. No incident has been cleared. |
-| Scope | DATA-07 and DATA-02 remain in force. Historical data stay private and unqualified. No authenticated requests, production changes, protected season access, separate 2027 work or publication. |
+| Deployment | The installed monthly service remains at `f1218d6`. It stopped at 17:55:49 UTC on December 21 after 85 starts, 41 captures and 43 empties. The 81,843 pending queries include the interrupted schedule window. The original incident remains latched. |
+| Diagnosis | The owner supplied a verified HTTP 200 receipt with an upward balance discrepancy of eight calls. The local arithmetic check stopped acquisition. The private response body was not retained for that request. |
+| Correction | DATA-07 now records valid asynchronous readings and keeps the lower capacity estimate without refunding attempts. The 500,000-call shared subscription, 400,000-attempt project ceiling, 100,000 historical allocation, commitments and current reserve remain independent constraints. |
+| Verification | 29 focused tests and 260 full regression tests passed without skips. A disposable upgrade preserved the original evidence and resumed at the missing request. |
+| Isolation | DATA-02 remains in force. Only ending years 2017–2025 are in scope. No production changes, authenticated requests, protected data reads, separate 2027 work or synchronization. |
 
-**Next action.** Obtain the [read-only quota report](README.md#s07p04-monthly-historical-downloader) from the stopped host before deciding on any correction to dispatch or resumption.
+**Next action.** The owner can run the [update and resumption command](README.md#s07p04-monthly-historical-downloader) with the reviewed ledger attempt ID while the original monthly allocation is active. Live service behavior remains unverified.

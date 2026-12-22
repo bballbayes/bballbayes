@@ -17,7 +17,7 @@ from scripts.prospective.filesystem import immutable_write, private_bytes, priva
 from scripts.prospective.historical_engine import HistoricalStore
 from scripts.prospective.historical_plan import AccountQuery, CURRENT_FLOOR, HEX, MAX_DEPTH, PARTITION, YEARS
 from scripts.prospective.ledger import (
-    LEASE_WINDOW, RESET_GUARD, SHARED_LIMIT, Budget, Ledger, LeaseUnavailable, QuotaMismatch,
+    LEASE_WINDOW, RESET_GUARD, SHARED_LIMIT, Budget, Ledger, LeaseUnavailable,
 )
 from scripts.prospective.transport import ResponseTooLarge
 from scripts.s05r_preflight import checked_account, check_remaining_header, next_reset
@@ -36,7 +36,7 @@ def stop_summary(result):
     detail = {"http_status": result.get("http_status")}
     if "rate_limit" in result:
         detail["rate_limit"] = result["rate_limit"]
-    if "observed_remaining" in result:
+    if "maximum_remaining" in result:
         return detail | {"reason": "quota-mismatch"}
     if result.get("rate_limit") == MONTHLY:
         return detail | {"reason": "provider-monthly-quota"}
@@ -80,20 +80,15 @@ class SweepLedger(Ledger):
     def snapshot(self, budget, now):
         self.counts = super().month_counts(budget.month)
         self.capacity = super().reserved(budget.month)
-        self.balance = None
-        self.expires = now
+        # Expiry requires a new /info, but never resets the month's debits.
+        self.balance, _ = self.provider_balance_range(budget, now, self.latest_id() + 1)
+        self.expires = None
         anchor = self.db.execute(
             "SELECT b.observed FROM prospective_balances b JOIN requests q ON q.id=b.request_id "
             "WHERE q.quota_month=? AND q.endpoint='/info' AND json_extract(q.result_json,'$.outcome')='verified' "
             "ORDER BY b.request_id DESC LIMIT 1", (budget.month,),
         ).fetchone()
         if anchor and parse_stamp(anchor[0]) <= now < parse_stamp(anchor[0]) + LEASE_WINDOW:
-            key, remaining = self.db.execute(
-                "SELECT b.request_id,b.remaining FROM prospective_balances b JOIN requests q ON q.id=b.request_id "
-                "WHERE q.quota_month=? AND (q.endpoint!='/info' OR json_extract(q.result_json,'$.outcome')='verified') "
-                "ORDER BY b.request_id DESC LIMIT 1", (budget.month,),
-            ).fetchone()
-            self.balance = max(0, remaining - self.metered_after(budget.month, key))
             self.expires = parse_stamp(anchor[0]) + LEASE_WINDOW
 
     def month_counts(self, month):
@@ -102,8 +97,11 @@ class SweepLedger(Ledger):
     def reserved(self, month):
         return self.capacity
 
+    def needs_probe(self, now):
+        return self.expires is None or now >= self.expires
+
     def shared_remaining(self, budget, now):
-        if self.balance is None or now >= self.expires:
+        if self.needs_probe(now):
             raise LeaseUnavailable("Refresh the shared balance.")
         return self.balance
 
@@ -186,14 +184,17 @@ class Downloader:
                 if route == "/info" or len(self.store.body(receipt["payload_sha256"])) != receipt["bytes"]:
                     raise Rejected("Invalid interrupted body.")
             if receipt["balance"] is not None:
-                self.ledger.validate_provider_balance(budget, parse_stamp(result["received"]), attempt,
-                                                      receipt["balance"], successful_metered=(
-                                                          route != "/info" and result.get("http_status") == 200))
+                predicted, _ = self.ledger.provider_balance_range(budget, parse_stamp(result["received"]), attempt)
+                observed = result.get("observed_remaining", receipt["balance"])
+                if (not integer(observed, 0) or observed > SHARED_LIMIT
+                        or receipt["balance"] != min(predicted, observed)
+                        or result.get("balance_adjustment", 0) != observed - predicted):
+                    raise Rejected("Interrupted balance evidence differs.")
             self.finish(receipt)
         for (reservation,) in self.ledger.reservations_with_capacity(JOB):
             self.ledger.release(reservation)
 
-    def process(self, query, response, attempt, now):
+    def process(self, query, response, now):
         status = response.status
         balance = check_remaining_header(response.remaining, SHARED_LIMIT)
         result = {"received": stamp(now), "http_status": status}
@@ -204,12 +205,19 @@ class Downloader:
                 raise ConnectionError("Incomplete body.")
             if account:
                 details = checked_account(body, now)
-                if details["tier"] != "Tier 6" or balance not in (None, details["remaining_calls"]):
+                if details["tier"] != "Tier 6":
                     raise Rejected("Invalid account response.")
-                balance = details["remaining_calls"]
                 result["account"] = details
-        self.ledger.validate_provider_balance(self.budget, now, attempt, balance,
-                                              successful_metered=not account and status == 200)
+                if balance is not None and balance != details["remaining_calls"]:
+                    result["remaining_header"] = balance
+                balance = min(details["remaining_calls"], balance if balance is not None else SHARED_LIMIT)
+        if balance is not None:
+            # issue() already charged this start. Never credit a late or higher
+            # reading, including on lease refresh. Keep the observation verbatim.
+            result["observed_remaining"] = balance
+            if balance != self.ledger.balance:
+                result["balance_adjustment"] = balance - self.ledger.balance
+            balance = min(balance, self.ledger.balance)
         if status in TRANSIENT_STATUS or (status == 429 and response.rate_limit == CONCURRENT):
             return result | {"outcome": "temporary"}, None if account else balance, None
         if status != 200:
@@ -251,15 +259,13 @@ class Downloader:
                 raise Rejected("Invalid response time.")
             if finished.elapsed - current.elapsed > ATTEMPT_SECONDS:
                 raise TimeoutError
-            result, balance, body = self.process(query, response, attempt, finished.now)
+            result, balance, body = self.process(query, response, finished.now)
         except ResponseTooLarge:
             result = {"outcome": "split", "reason": "too-large"}
         except (ConnectionError, TimeoutError):
             result = {"outcome": "temporary", "reason": "transport"}
         except ScopeViolation:
             result = {"outcome": "stopped", "reason": "partition"}
-        except QuotaMismatch as error:
-            result = {"outcome": "stopped", "reason": "quota"} | error.evidence
         except (ValueError, KeyError, AttributeError, TypeError, OverflowError, RecursionError):
             result = {"outcome": "stopped", "reason": "untrusted-response"}
         if response is not None:
@@ -299,6 +305,16 @@ class Downloader:
                 self.ledger.expires = parse_stamp(result["received"]) + LEASE_WINDOW
         return self.finish(receipt)
 
+    def resolved(self, entry):
+        attempt, result = entry
+        try:
+            record = decode_json(private_bytes(self.store.root / f"quota-{attempt}.json"))
+        except FileNotFoundError:
+            return False
+        return (result.get("http_status") == 200 and record["action"] == "retry-upward-adjustment"
+                and record["attempt"] == attempt and record["receipt_sha256"] == result["receipt_sha256"]
+                and digest(self.store.receipt(attempt)) == record["receipt_sha256"])
+
     def step(self, query, wait, depth=0):
         account = isinstance(query, AccountQuery)
         if not account:
@@ -308,13 +324,15 @@ class Downloader:
         while True:
             last = history[-1][1] if history else None
             if last and last["outcome"] not in TEMPORARY:
-                return last
+                if last.get("incident") != "monthly-quota" or not self.resolved(history[-1]):
+                    return last
+                last = None  # The old stop remains charged. Retry in the same slot.
             if len(history) >= 3:
                 return {"outcome": "stopped" if account else "failed", "reason": "retry-exhausted"}
             if self.sent >= self.limit or self.clock().elapsed >= self.deadline:
                 return {"outcome": "checkpoint"}
             now = self.check().now
-            if not account and (self.ledger.balance is None or now >= self.ledger.expires):
+            if not account and self.ledger.needs_probe(now):
                 probe = self.step(AccountQuery(), wait)
                 if probe["outcome"] != "verified":
                     return probe

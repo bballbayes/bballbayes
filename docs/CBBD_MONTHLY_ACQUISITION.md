@@ -34,7 +34,7 @@ The 500,000-call plan is shared. Retain the [400,000 project ceiling](../decisio
 | Unexpected schema with proven partition | Retain privately, mark quarantined and continue independent queries. Block only work that needs missing identity or schedule evidence. |
 | Cap reached or oversized window | Split only where the selector supports safe disjoint windows. Keep capped parent evidence, bound depth and flag unsplittable gaps. |
 | Timeout, transient 5xx or confirmed concurrency limit | Back off, honor Retry-After, allow at most three starts per key. After exhaustion record a gap and move on. Pause a persistently failing route. Stop on a sustained cross-route outage. |
-| Invalid credentials, quota mismatch or exhaustion, untrusted clock, partition risk, disk or ledger failure | Stop affected dispatch immediately, retain safe diagnostics and expose the reason. Never retry a hard failure as a schema exception. |
+| Invalid credentials, invalid quota evidence or exhaustion, untrusted clock, partition risk, disk or ledger failure | Stop affected dispatch immediately, retain safe diagnostics and expose the reason. Never retry a hard failure as a schema exception. |
 
 Prove scope before durable retention. Explicitly allow ending years 2017–2025 for history and separately approved 2027 for current work. Keep their directories and process access separate. The protected ending-year-2026 partition remains inaccessible to both at the OS level. Check echoed season or class year, dates and schedule-bound game IDs, including teams where available. Known nonfinal games can be retained within approved schedule scope and excluded later. Unknown, mixed, protected or unprovable scope gets redacted evidence only. An invalid body, a zero-byte reply and a valid empty array are different outcomes.
 
@@ -54,19 +54,25 @@ Prove scope before durable retention. Explicitly allow ending years 2017–2025 
 | Substitutions and lineups for 12,535 modern finals | 25,070 |
 | **Total** | **81,927** |
 
-At two to four seconds per start this is approximately 46–91 serial hours. Propose **100,000 historical starts** for the first month if available, with a separate current allocation. Actual capacity and timing depend on the monthly approval and observed throughput. Probes, retries, subdivisions, extra dates and additional families consume headroom. Check actual disk growth throughout and carry unfinished work forward. The current allowance, storage budget and fresh quota bounds belong in the monthly approval.
+At two to four seconds per start this is approximately 46–91 serial hours. The owner authorized **100,000 historical starts** for the first month subject to available capacity. Current collection remains separate and inactive. Actual capacity and timing depend on the monthly approval and observed throughput. Probes, retries, subdivisions, extra dates and additional families consume headroom. Check actual disk growth throughout and carry unfinished work forward. The current allowance, storage budget and fresh quota bounds belong in the monthly approval.
 
 **Acceptance.** Test empty and malformed responses, independent continuation, exhausted retries, saturation, crash and resume, repeated downloads, original evidence preservation, month rollover, shared-account ceilings and disk exhaustion. Require one accounted outcome per start after reconciliation, hash-verifiable retained bodies, no credential exposure, zero protected requests or file reads, and no unqualified model inputs. Report coverage gaps separately from runner health.
 
 ## Quota stops
 
+Treat valid provider readings as asynchronous. Charge one attempt at every start and debit one call for each metered start before transport. At a balance observation, keep the lower of the local estimate and the reported remaining calls. If the validated `/info` body and its header differ, use the lower reading and retain both. A missing metered header leaves the debit in place. A fresh verified Tier 6 account observation is still required for each 24-hour lease. A lease refresh cannot raise the bound within a UTC month.
+
+Private results record `observed_remaining` and any signed difference from the estimate after the debit in `balance_adjustment`. A positive value measures the gap and grants no credit. The receipt balance and shared ledger balance store the conservative amount available before commitments. On restart, subtract any later metered starts without recorded balances. A lower reading can immediately prevent the next metered reservation, including on a retry. Apply the shared pool commitments and current reserve, the 400,000-attempt project cap and the approved historical cap independently.
+
 Use the [read-only inspection command](../README.md#s07p04-monthly-historical-downloader) while the sender is idle. The monthly count measures starts under this allocation. A metered start must also fit the project limit and the verified shared balance after commitments and the current reserve. An allocation pause, a project reservation rejection and a shared capacity rejection occur before transport.
 
 | Evidence | Meaning |
 | --- | --- |
-| `quota-mismatch` | The reported balance fell outside the ledger interval. Compare the private observed and expected values with earlier balances. HTTP 200 means the local check stopped a successful response. A discrepancy alone cannot establish a software error or an empty account. |
+| `quota-mismatch` | Legacy evidence of a failed arithmetic check. An HTTP 200 with a verified upward discrepancy is eligible for the one-command update below. |
 | `provider-monthly-quota` | The transport recognized an explicit provider monthly limit response. Keep dispatch stopped. |
 | `unclassified-429` | The provider refused the request. The reason is unknown. Keep dispatch stopped. |
-| `rate_limit=concurrency` | A confirmed concurrency response with consistent quota evidence follows the existing bounded retry and Retry-After policy. |
+| `rate_limit=concurrency` | A confirmed concurrency response with sufficient capacity follows the existing bounded retry and Retry-After policy. |
 
-When both a discrepancy and a 429 occur, inspect the HTTP status and rate classification alongside the mismatch. Exact balances remain private. Release `f1218d6` used `quota` for all three stops and discarded the 429 classification and retry delay. A legacy 429 receipt alone cannot distinguish a monthly refusal from an unrecognized rate limit. An ordinary restart cannot resolve a latched incident or replace a stopped result.
+A balance adjustment cannot override a provider refusal. Exact balances remain private. Release `f1218d6` used `quota` for all three stops and discarded the 429 classification and retry delay. A legacy 429 receipt alone cannot distinguish a monthly refusal from an unrecognized rate limit. An ordinary restart cannot resolve a latched incident or replace a stopped result.
+
+The [owner update command](../README.md#s07p04-monthly-historical-downloader) applies to a stopped `f1218d6` installation with the original monthly scope still active. It accepts only the latest shared ledger attempt, an isolated upward balance stop on a metered HTTP 200 with an intact receipt and remaining retry capacity. Under the lock, the dispatcher writes an immutable disposition linked to the original receipt before clearing the matching incident. The original result remains stopped and charged. The service skips completed keys and retries the missing response under the same slot and retry ceiling. An expired balance lease triggers the usual counted probe. Neither the ledger history nor the scope is reset.

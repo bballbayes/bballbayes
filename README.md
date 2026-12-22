@@ -606,7 +606,7 @@ env -u CBBD_API_KEY /usr/bin/python3 -IB tools/monthly_acquisition.py
 env -u CBBD_API_KEY PYTHONPATH="$PWD/tools/offline:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
   "$venv/bin/python" -m unittest test_monthly_acquisition -v
 env -u CBBD_API_KEY "$venv/bin/python" tools/check.py
-bash -n deploy/monthly/deploy.sh && bash -n deploy/monthly/activate.sh
+bash -n deploy/monthly/deploy.sh && bash -n deploy/monthly/activate.sh && bash -n deploy/monthly/update.sh
 systemd-analyze verify --man=no --generators=no deploy/monthly/bballbayes-monthly.service
 ```
 
@@ -636,3 +636,11 @@ sudo -u bballbayes-dispatch /usr/bin/python3 -IB - < tools/monthly_quota.py
 ```
 
 The diagnostic uses the installed modules, verifies the installation and acquires the account lock. It checks the latest DATA-07 result against the immutable receipt, reports the previous balances and reservation bound, and leaves the incident and all charges intact. It needs no service credential. [Interpret the result](docs/CBBD_MONTHLY_ACQUISITION.md#quota-stops)
+
+**Update the stopped `f1218d6` release and resume only after owner authorization.** From a clean reviewed checkout as the workstation owner, supply the shared ledger attempt ID from the verified diagnostic. This command uses sudo and starts live requests under the existing monthly approval.
+
+```bash
+bash deploy/monthly/update.sh "$attempt_id"
+```
+
+The update verifies the prior installation, backs up its module and software pin, and replaces only the monthly module and its pin. The dispatcher checks the active approval, account lock and receipt before recording a disposition and clearing the matching incident. A rejected disposition prevents startup and restores the previous software. No new activation, sweep or approval is required. [Balance accounting and resumption](docs/CBBD_MONTHLY_ACQUISITION.md#quota-stops)

@@ -13,13 +13,13 @@ from unittest.mock import patch
 from scripts.monthly import Downloader, policy
 from scripts.monthly_scope import HistoricalQuery, classify, load_seed, schedules
 from scripts.monthly_validation import audit
-from scripts.prospective.contracts import Rejected, ScopeViolation, decode_json, parse_stamp
+from scripts.prospective.contracts import Rejected, ScopeViolation, decode_json, parse_stamp, stamp
 from scripts.prospective.dispatcher import FixtureResponse
 from scripts.prospective.historical_plan import Query, day_window
 from scripts.prospective.ledger import account_session
 from test_prospective_acquisition import FakeClock, game, info, reply
 from tools import monthly_acquisition as cli
-from tools.monthly_quota import inspect_stop
+from tools.monthly_quota import dispose, inspect_stop
 
 
 class MonthlyTest(unittest.TestCase):
@@ -188,9 +188,17 @@ class SweepTest(unittest.TestCase):
             self.job(info()).run(self.queries, self.clock.advance)
         self.assertEqual(self.calls, ["/info"])
 
-    def test_quota_contradiction_latches(self):
-        job = self.job(info(), reply([], remaining="500000"))
-        report = job.run(self.queries, self.clock.advance)
+    def legacy_stop(self, observed=500000):
+        job = self.job(info(), reply([], remaining=str(observed)), code="old")
+        job.run(self.queries, self.clock.advance, limit=1)
+        result = {"outcome": "stopped", "reason": "quota", "http_status": 200,
+                  "observed_remaining": observed, "minimum_remaining": 499999, "maximum_remaining": 499999,
+                  "received": stamp(self.clock.now)}
+        with patch.object(job, "process", return_value=(result, None, None)):
+            return job, job.run(self.queries, self.clock.advance)
+
+    def test_legacy_quota_contradiction_latches(self):
+        job, report = self.legacy_stop()
         self.assertEqual(report["status"], "stopped")
         self.assertEqual(report["reason"], "quota-mismatch")
         self.assertEqual(report["http_status"], 200)
@@ -209,6 +217,118 @@ class SweepTest(unittest.TestCase):
             with self.assertRaises(Rejected):
                 inspect_stop(self.ledger.db, job.store)
 
+    def test_disposition_preserves_stop_and_retries_only_missing_key(self):
+        job, _ = self.legacy_stop()
+        before = job.store.receipt(2)
+        db = self.ledger.db
+        with self.assertRaises(Rejected):
+            dispose(db, job.store, 1, self.approval, self.clock.now, "new")
+        with self.assertRaises(Rejected):
+            dispose(db, job.store, 2, self.approval, self.clock.now, "old")
+        with self.assertRaises(Rejected):
+            dispose(db, job.store, 2, self.approval | {"sweep": 2}, self.clock.now, "new")
+        self.assertEqual(self.ledger.incident(), "monthly-quota")
+        report = dispose(db, job.store, 2, self.approval, self.clock.now, "new")
+        self.assertEqual(report["monthly_attempts"], 2)
+        self.assertTrue(self.ledger.transition_ready())
+        with self.assertRaises(Rejected):
+            dispose(db, job.store, 2, self.approval, self.clock.now, "new")
+        job = self.job(reply([], remaining="500000"), reply([]), code="new")
+        report = job.run(self.queries[:2], self.clock.advance)
+        self.assertEqual(report["counts"], {"empty": 2})
+        self.assertEqual(report["attempts"], 4)
+        self.assertEqual(self.calls, ["/info", self.queries[0].target, *(q.target for q in self.queries[:2])])
+        self.assertEqual(job.store.receipt(2), before)
+        self.assertEqual(job.store.receipt(3)["balance"], 499998)
+        self.assertEqual(job.ledger.balance, 499997)
+        self.assertEqual(len(self.ledger.attempts(before["slot"])), 2)
+        self.assertEqual(self.job().run(self.queries[:2], self.clock.advance)["attempts"], 4)
+        self.assertEqual(audit(db, job.store, {}, self.root/"findings", "new")["counts"]["stopped"], 1)
+
+    def test_downward_legacy_incident_cannot_be_cleared(self):
+        job, _ = self.legacy_stop(490000)
+        with self.assertRaises(Rejected):
+            dispose(self.ledger.db, job.store, 2, self.approval, self.clock.now, "new")
+        self.assertEqual(self.ledger.incident(), "monthly-quota")
+
+    def test_upward_adjustment_delayed_charges_and_lower_balance(self):
+        job = self.job(info(remaining=490000), *[reply([], remaining=str(n)) for n in
+                       (490007, 490007, 489997, 489900, 489950)])
+        report = job.run(self.queries[:5], self.clock.advance)
+        self.assertEqual(report["counts"], {"empty": 5})
+        self.assertEqual(report["attempts"], 6)
+        self.assertIsNone(self.ledger.incident())
+        self.assertEqual([job.store.receipt(i)["balance"] for i in range(2, 7)],
+                         [489999, 489998, 489997, 489900, 489899])
+        self.assertEqual([job.store.receipt(i)["result"].get("balance_adjustment", 0) for i in range(2, 7)],
+                         [8, 9, 0, -96, 51])
+        self.assertEqual(job.store.receipt(2)["result"]["observed_remaining"], 490007)
+        self.assertNotIn("observed_remaining", report)
+        self.assertEqual(self.ledger.shared_remaining(job.budget, self.clock.now), 489899)
+        self.clock.advance(86401)
+        job = self.job(info(self.clock.now, remaining=499999), reply([], remaining="500000"))
+        report = job.run(self.queries, self.clock.advance)
+        self.assertEqual(report["attempts"], 8)
+        self.assertEqual(job.ledger.balance, 489898)
+        self.assertEqual(self.calls.count("/info"), 2)
+
+    def test_lower_reading_enforces_reserve_across_restarts(self):
+        job = self.job(info(), reply([], remaining="7224"))
+        with self.assertRaisesRegex(Rejected, "verified shared balance"):
+            job.run(self.queries, self.clock.advance)
+        self.assertEqual(job.store.receipt(2)["balance"], 7224)
+        with self.assertRaisesRegex(Rejected, "verified shared balance"):
+            self.job().run(self.queries, self.clock.advance)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_conflicting_info_header_uses_lower_capacity(self):
+        response = info(remaining=490000)
+        job = self.job(FixtureResponse(200, response.chunks, remaining="480000"), reply([]))
+        job.run(self.queries[:1], self.clock.advance)
+        self.assertEqual(job.ledger.balance, 479999)
+        result = job.store.receipt(1)["result"]
+        self.assertEqual(result["remaining_header"], 480000)
+        self.assertEqual(result["account"]["remaining_calls"], 490000)
+
+    def test_out_of_range_header_never_becomes_an_adjustment(self):
+        job = self.job(info(), reply([], remaining="500001"))
+        self.assertEqual(job.run(self.queries, self.clock.advance)["reason"], "untrusted-response")
+        self.assertEqual(self.ledger.incident(), "monthly-untrusted-response")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_exhausted_account_never_sends_data(self):
+        with self.assertRaisesRegex(Rejected, "verified shared balance"):
+            self.job(info(remaining=0)).run(self.queries, self.clock.advance)
+        self.assertEqual(self.calls, ["/info"])
+
+    def test_crash_after_adjusted_receipt_and_missing_header(self):
+        first = self.job(info(), reply([], remaining="499900"))
+        first.run(self.queries, self.clock.advance, limit=1)
+        with patch.object(first.ledger, "finish", side_effect=OSError):
+            with self.assertRaises(OSError):
+                first.run(self.queries, self.clock.advance)
+        job = self.job(reply([]))
+        job.run(self.queries[:2], self.clock.advance)
+        self.assertEqual(job.ledger.balance, 499899)
+        job = self.job(reply([], remaining="499999"))
+        self.assertEqual(job.run(self.queries[:3], self.clock.advance)["attempts"], 4)
+        self.assertEqual(job.ledger.balance, 499898)
+
+    def test_adjustments_cannot_restore_project_or_monthly_attempts(self):
+        self.approval["starts"] = 2
+        job = self.job(info(), reply([], remaining="500000"))
+        self.assertEqual(job.run(self.queries, self.clock.advance)["status"], "allocation-paused")
+        self.assertEqual(job.ledger.counts, (2, 2))
+        self.assertEqual(len(self.calls), 2)
+
+    def test_upward_adjustment_at_project_ceiling(self):
+        self.approval["outside_project"] = 400000 - 7224 - 2
+        job = self.job(info(), reply([], remaining="500000"))
+        with self.assertRaisesRegex(Rejected, "attempt ceiling"):
+            job.run(self.queries, self.clock.advance)
+        self.assertEqual(job.ledger.counts, (2, 2))
+        self.assertEqual(len(self.calls), 2)
+
     def check_provider_stop(self, classification, reason):
         job = self.job(info(), FixtureResponse(429, (b"secret",), rate_limit=classification,
                                                retry_after_seconds=60))
@@ -218,6 +338,8 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(report["rate_limit"], classification or "unclassified")
         self.assertEqual(self.ledger.incident(), "monthly-quota")
         check = inspect_stop(self.ledger.db, job.store)
+        with self.assertRaises(Rejected):
+            dispose(self.ledger.db, job.store, 2, self.approval, self.clock.now, "new")
         self.assertEqual(check["http_status"], 429)
         self.assertEqual(check["rate_limit"], classification or "unclassified")
         self.assertEqual(check["retry_after_seconds"], 60)
@@ -236,11 +358,17 @@ class SweepTest(unittest.TestCase):
     def test_429_and_contradictory_balance_preserve_both_signals(self):
         job = self.job(info(), FixtureResponse(429, remaining="0", rate_limit="monthly-quota"))
         report = job.run(self.queries, self.clock.advance)
-        self.assertEqual(report["reason"], "quota-mismatch")
+        self.assertEqual(report["reason"], "provider-monthly-quota")
         self.assertEqual(report["http_status"], 429)
         self.assertEqual(report["rate_limit"], "monthly-quota")
         self.assertEqual(inspect_stop(self.ledger.db, job.store)["observed_remaining"], 0)
         self.assertEqual(self.ledger.incident(), "monthly-quota")
+
+    def test_credential_failure_precedes_balance_adjustment(self):
+        job = self.job(info(remaining=490000), FixtureResponse(403, remaining="500000"))
+        self.assertEqual(job.run(self.queries, self.clock.advance)["reason"], "credential")
+        self.assertEqual(self.ledger.incident(), "monthly-credential")
+        self.assertEqual(len(self.calls), 2)
 
     def test_auth_failure_stops_without_raw_account_or_error(self):
         job = self.job(info(), FixtureResponse(401, (b"secret",)))
